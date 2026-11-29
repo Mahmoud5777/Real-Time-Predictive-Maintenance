@@ -2114,3 +2114,623 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ==================================================
+   SIMULATION FOG PAGE
+================================================== */
+
+.fog-simulation-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* 1. Routing banner card */
+.sim-routing-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 26px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #13213a 0%, #101b2f 100%);
+  border: 1px solid #263a5a;
+}
+
+.sim-routing-card.mode-migrated {
+  border-color: #3b82f6;
+}
+
+.sim-routing-card.mode-recovery {
+  border-color: #f59e0b;
+}
+
+.sim-routing-card.mode-unavailable,
+.sim-routing-card.mode-congested {
+  border-color: #ef4444;
+}
+
+.sim-routing-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sim-routing-eyebrow {
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sim-routing-headline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.sim-routing-path {
+  margin: 0;
+  color: #f8fafc;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.sim-routing-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sim-routing-badge.mode-local {
+  background: #1e293b;
+  border: 1px solid #334155;
+  color: #e2e8f0;
+}
+
+.sim-routing-badge.mode-migrated {
+  background: #1d4ed833;
+  border: 1px solid #3b82f6;
+  color: #93c5fd;
+}
+
+.sim-routing-badge.mode-recovery {
+  background: #92400e33;
+  border: 1px solid #f59e0b;
+  color: #fcd34d;
+}
+
+.sim-routing-badge.mode-congested,
+.sim-routing-badge.mode-unavailable {
+  background: #991b1b33;
+  border: 1px solid #ef4444;
+  color: #fca5a5;
+}
+
+.sim-routing-reason {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.sim-routing-actions {
+  flex-shrink: 0;
+}
+
+.sim-primary-btn {
+  padding: 11px 22px;
+  border: none;
+  border-radius: 10px;
+  background: #93c5fd;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+}
+
+.sim-primary-btn:hover {
+  background: #bfdbfe;
+  transform: translateY(-1px);
+}
+
+.sim-primary-btn:active {
+  transform: translateY(0);
+}
+
+/* 2. Machines et nœuds Fog */
+.sim-zones-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sim-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.sim-section-header h2 {
+  margin: 0;
+  color: #f8fafc;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.sim-section-header p {
+  margin: 4px 0 0;
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.sim-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sim-secondary-btn {
+  padding: 9px 15px;
+  border-radius: 9px;
+  border: 1px solid #2b3c58;
+  background: #132036;
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.sim-secondary-btn:hover {
+  background: #1c2e4a;
+  border-color: #3b82f6;
+}
+
+.sim-zones-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sim-zone-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 14px;
+  background: #10192b;
+  border: 1px solid #22314a;
+  transition: border-color 0.2s;
+}
+
+.sim-zone-card.is-destination {
+  border-color: #3b82f6;
+}
+
+.sim-zone-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sim-zone-header h3 {
+  margin: 0;
+  color: #f8fafc;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.sim-zone-target-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #1d4ed833;
+  border: 1px solid #3b82f6;
+  color: #93c5fd;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sim-machines-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sim-machine-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 42px;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.sim-machine-row:hover {
+  background: #17243a;
+}
+
+.sim-machine-row.selected {
+  background: #1a2b46;
+  border-color: #35527d;
+}
+
+.sim-machine-id-btn {
+  padding: 3px 6px;
+  border-radius: 6px;
+  border: 1px solid #2b3c58;
+  background: #0f172a;
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+}
+
+.sim-machine-row.selected .sim-machine-id-btn {
+  border-color: #60a5fa;
+  color: #f8fafc;
+}
+
+.sim-slider {
+  width: 100%;
+  height: 6px;
+  margin: 0;
+  accent-color: #60a5fa;
+  cursor: pointer;
+}
+
+.sim-percent-value {
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sim-zone-divider {
+  height: 1px;
+  background: #22314a;
+}
+
+.sim-fog-status-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sim-fog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sim-fog-header h4 {
+  margin: 0;
+  color: #f8fafc;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sim-fog-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sim-fog-badge.status-available {
+  background: #14532d66;
+  border: 1px solid #22c55e66;
+  color: #4ade80;
+}
+
+.sim-fog-badge.status-overloaded {
+  background: #78350f66;
+  border: 1px solid #f59e0b66;
+  color: #fbbf24;
+}
+
+.sim-fog-badge.status-offline {
+  background: #7f1d1d66;
+  border: 1px solid #ef444466;
+  color: #f87171;
+}
+
+.sim-metric-row {
+  display: grid;
+  grid-template-columns: 36px 1fr 40px;
+  align-items: center;
+  gap: 10px;
+}
+
+.sim-metric-label {
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sim-metric-value {
+  color: #f1f5f9;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sim-progress-track {
+  position: relative;
+  height: 7px;
+  border-radius: 999px;
+  background: #1e293b;
+  overflow: visible;
+}
+
+.sim-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #60a5fa;
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+.sim-progress-fill.overloaded {
+  background: #f59e0b;
+}
+
+.sim-threshold-marker {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 13px;
+  background: #cbd5e1;
+  border-radius: 1px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.sim-fog-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.sim-fog-score {
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+.sim-capacity-row {
+  display: grid;
+  grid-template-columns: 60px 1fr 42px;
+  align-items: center;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px dashed #22314a;
+}
+
+.sim-capacity-label {
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+/* 3. Bottom grid: MP1 measurements & Routing trials */
+.sim-bottom-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.sim-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 14px;
+  background: #10192b;
+  border: 1px solid #22314a;
+}
+
+.sim-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sim-card-header h3 {
+  margin: 0;
+  color: #f8fafc;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.sim-card-header p {
+  margin: 4px 0 0;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.sim-health-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #1e293b;
+  color: #cbd5e1;
+}
+
+.sim-health-pill.status-operational,
+.sim-health-pill.status-normal {
+  background: #14532d66;
+  color: #4ade80;
+}
+
+.sim-health-pill.status-warning {
+  background: #78350f66;
+  color: #fbbf24;
+}
+
+.sim-health-pill.status-critical {
+  background: #7f1d1d66;
+  color: #f87171;
+}
+
+.sim-sensors-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sim-sensor-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #0c1424;
+  border: 1px solid #1e2d45;
+}
+
+.sim-sensor-item span {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.sim-sensor-item strong {
+  color: #f8fafc;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sim-mp1-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #1e2d45;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.sim-mp1-footer strong {
+  color: #f8fafc;
+}
+
+.sim-ghost-btn {
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid #2b3c58;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sim-ghost-btn:hover {
+  background: #17243a;
+  color: #f8fafc;
+}
+
+.sim-empty-state {
+  padding: 18px;
+  border-radius: 10px;
+  background: #0c1424;
+  border: 1px dashed #22314a;
+  color: #94a3b8;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sim-trials-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 290px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.sim-trial-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #0c1424;
+  border: 1px solid #1e2d45;
+}
+
+.sim-trial-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sim-trial-route {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  color: #f8fafc;
+}
+
+.sim-trial-machine {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #1e293b;
+  color: #93c5fd;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sim-trial-time {
+  color: #64748b;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sim-trial-reason {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+@media (max-width: 1100px) {
+  .sim-zones-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sim-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .sim-routing-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .sim-sensors-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

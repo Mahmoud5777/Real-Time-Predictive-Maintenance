@@ -278,6 +278,8 @@ export async function getDashboardData() {
     },
     fogNodes: fogPage.items.map(normalizeFogNode),
     fogNodeTotal: fogPage.total,
+    latestMeasurements: Object.fromEntries(latestMeasurements),
+    latestPredictions: Object.fromEntries(latestPredictions),
   };
 }
 

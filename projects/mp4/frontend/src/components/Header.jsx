@@ -37,6 +37,10 @@ function Header({ activePage, connectionError, lastUpdated }) {
       title: "Événements et migrations",
       description: "Consultez les traitements, migrations et événements Fog.",
     },
+    simulation: {
+      title: "Simulation Fog",
+      description: "Testez la charge des machines et le routage collaboratif entre nœuds Fog.",
+    },
   };
 
   const currentPage = pageTitles[activePage] || pageTitles.overview;

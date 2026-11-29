@@ -9,6 +9,7 @@ import PredictionPanel from "./components/PredictionPanel";
 import FogNodePanel from "./components/FogNodePanel";
 import TaskEventsPanel from "./components/TaskEventsPanel";
 import AnalyticsPanel from "./components/AnalyticsPanel";
+import FogSimulationPanel from "./components/FogSimulationPanel";
 import {
   DEFAULT_PAGE_SIZE,
   getAlertPage,
@@ -662,6 +663,16 @@ function App() {
                 supervisionError={supervisionError}
               />
             </section>
+          </div>
+        )}
+
+        {activePage === "simulation" && (
+          <div className="dashboard-content">
+            <FogSimulationPanel
+              machines={machines}
+              latestMeasurements={dashboardData.latestMeasurements}
+              latestPredictions={dashboardData.latestPredictions}
+            />
           </div>
         )}
       </main>

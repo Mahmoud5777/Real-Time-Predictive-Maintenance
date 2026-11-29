@@ -7,6 +7,7 @@ function Sidebar({ activePage, setActivePage, connectionError }) {
     { id: "alerts", label: "Alertes", icon: "⚠" },
     { id: "fog", label: "Surveillance Fog", icon: "☁" },
     { id: "events", label: "Événements et migrations", icon: "⇄" },
+    { id: "simulation", label: "Simulation Fog", icon: "↳" },
   ];
 
   return (
