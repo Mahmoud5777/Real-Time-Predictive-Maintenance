@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
-import { api } from "../services/api";
+import { useEffect, useState } from "react";
+import { apiRequest } from "../services/api";
 
 const MAX_TRUSTED_LATENCY_SECONDS = 86400;
+const HOUR_MS = 60 * 60 * 1000;
+const REFRESH_MS = 15_000;
 
 function toDateTimeLocal(value) {
   const pad = (number) => String(number).padStart(2, "0");
@@ -12,11 +14,11 @@ function getLatestCompletedUtcHourRange(now = new Date()) {
   const endUtc = new Date(now);
   endUtc.setUTCMinutes(0, 0, 0);
 
-  const startUtc = new Date(endUtc.getTime() - 60 * 60 * 1000);
+  const startUtc = new Date(endUtc.getTime() - HOUR_MS);
 
   return {
-    from: toDateTimeLocal(startUtc),
-    to: toDateTimeLocal(endUtc),
+    from: startUtc.toISOString(),
+    to: endUtc.toISOString(),
   };
 }
 
@@ -43,11 +45,6 @@ const DISPLAY_ORDER = [
   "mean_frequency", "mean_risk_score", "anomaly_count", "anomaly_ratio",
   "critical_prediction_count", "mean_ingest_latency_s", "clock_skew_count",
 ];
-
-function toUtc(value) {
-  if (!value) return "";
-  return new Date(value).toISOString();
-}
 
 function formatValue(value, unit) {
   if (value == null || !Number.isFinite(Number(value))) return "—";
@@ -81,86 +78,124 @@ function DataState({ children, type = "info" }) {
   return <div className={`analytics-state ${type}`} role="status">{children}</div>;
 }
 
+async function readReport(period, followLatest, signal) {
+  function read(path, range, limit, filters = {}) {
+    const params = new URLSearchParams({ ...range, limit, ...filters });
+    return apiRequest(`/api/v1/${path}?${params}`, { signal });
+  }
+
+  const [kpis, ranking, models] = await Promise.allSettled([
+    read("analytics/kpis", period, 100, { scope: "plant" }),
+    read("analytics/risk-ranking", period, 100),
+    read("analytics/model-comparison", period, 100),
+  ]);
+  const data = Array.isArray(kpis.value?.items) ? kpis.value : null;
+  const report = {
+    period,
+    data,
+    risk: Array.isArray(ranking.value?.items) ? ranking.value : { error: true },
+    comparison: Array.isArray(models.value?.items) ? models.value : { error: true },
+  };
+
+  if (!data || data.items.length || signal.aborted) return report;
+
+  const openHour = {
+    from: period.to,
+    to: new Date(new Date(period.to).getTime() + HOUR_MS).toISOString(),
+  };
+  const [measurements, predictions, current] = await Promise.allSettled([
+    read("measurements", period, 1),
+    read("predictions", period, 1),
+    followLatest ? read("measurements", openHour, 1) : null,
+  ]);
+  const counts = [measurements.value?.meta?.total, predictions.value?.meta?.total];
+  report.empty = counts.some((count) => count > 0) ? "pending"
+    : counts.every((count) => count === 0) ? "no-data" : "unknown";
+  report.currentMeasurements = current.value?.meta?.total;
+  return report;
+}
+
 function AnalyticsPanel() {
-  const [initialPeriod] = useState(() => getLatestCompletedUtcHourRange());
-  const [from, setFrom] = useState(initialPeriod.from);
-  const [to, setTo] = useState(initialPeriod.to);
-  const [data, setData] = useState(null);
-  const [risk, setRisk] = useState(null);
-  const [comparison, setComparison] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [manualPeriod, setManualPeriod] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [report, setReport] = useState(null);
+  const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
-
-  const loadAnalytics = useCallback(async (start, end) => {
-    setLoading(true);
-    setError("");
-    const params = `from=${encodeURIComponent(toUtc(start))}&to=${encodeURIComponent(toUtc(end))}&limit=100`;
-    const [kpiResult, riskResult, modelResult] = await Promise.allSettled([
-      api.get(`/api/v1/analytics/kpis?scope=plant&${params}`),
-      api.get(`/api/v1/analytics/risk-ranking?${params}`),
-      api.get(`/api/v1/analytics/model-comparison?${params}`),
-    ]);
-    if (kpiResult.status === "fulfilled") setData(kpiResult.value);
-    else setData({ items: [], unavailable_metrics: {}, empty_reason: kpiResult.reason?.message });
-    if (riskResult.status === "fulfilled") setRisk(riskResult.value);
-    else setRisk({ items: [], error: riskResult.reason?.message });
-    if (modelResult.status === "fulfilled") setComparison(modelResult.value);
-    else setComparison({ items: [], error: modelResult.reason?.message });
-    if ([kpiResult, riskResult, modelResult].every((result) => result.status === "rejected")) {
-      setError("Les trois services Analytics sont inaccessibles. Vérifiez le backend MP3.");
-    }
-    setLoading(false);
-  }, []);
-
   useEffect(() => {
-    loadAnalytics(initialPeriod.from, initialPeriod.to);
-  }, [loadAnalytics, initialPeriod]);
+    const controller = new AbortController();
+    let timer;
 
-  const applyPeriod = (event) => {
+    async function refresh() {
+      const period = manualPeriod ?? getLatestCompletedUtcHourRange();
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]);
+      const result = await readReport(period, !manualPeriod, signal);
+      if (controller.signal.aborted) return;
+      setReport(result);
+      timer = window.setTimeout(refresh, REFRESH_MS);
+    }
+
+    refresh();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [manualPeriod, revision]);
+
+  const period = manualPeriod ?? report?.period ?? getLatestCompletedUtcHourRange();
+  const { from, to } = draft ?? {
+    from: toDateTimeLocal(new Date(period.from)),
+    to: toDateTimeLocal(new Date(period.to)),
+  };
+  const visibleReport = report?.period.from === period.from ? report : null;
+  const loading = !visibleReport;
+  const { data, risk, comparison } = visibleReport ?? {};
+
+  function applyPeriod(event) {
     event.preventDefault();
+    setError("");
+
+    if (!draft) {
+      setRevision((current) => current + 1);
+      return;
+    }
 
     if (!from || !to) {
       setError("Veuillez renseigner les deux dates.");
       return;
     }
 
-    const startDate = new Date(from);
-    const endDate = new Date(to);
-
-    if (
-      !Number.isFinite(startDate.getTime()) ||
-      !Number.isFinite(endDate.getTime()) ||
-      startDate >= endDate
-    ) {
-      setError("La date de d?but doit pr?c?der la date de fin.");
+    const start = new Date(from);
+    const end = new Date(to);
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start >= end) {
+      setError("La date de début doit précéder la date de fin.");
       return;
     }
 
-    if (endDate.getTime() - startDate.getTime() !== 3600000) {
-      setError("Les KPI MP3 sont horaires : choisissez exactement une heure.");
+    if (end.getTime() - start.getTime() !== HOUR_MS) {
+      setError("Choisissez une période d’une heure.");
       return;
     }
 
-    const isUtcHourBoundary = (date) =>
-      date.getUTCMinutes() === 0 &&
-      date.getUTCSeconds() === 0 &&
-      date.getUTCMilliseconds() === 0;
-
-    if (!isUtcHourBoundary(startDate) || !isUtcHourBoundary(endDate)) {
-      setError("Les dates doivent ?tre align?es sur les limites d'une heure UTC.");
+    if (start.getTime() % HOUR_MS !== 0) {
+      setError("Les dates doivent être alignées sur des heures UTC entières.");
       return;
     }
 
-    const latestCompletedUtc = new Date();
-    latestCompletedUtc.setUTCMinutes(0, 0, 0);
-
-    if (endDate > latestCompletedUtc) {
-      setError("La p?riode doit se terminer sur une heure UTC d?j? termin?e.");
+    if (end > new Date(getLatestCompletedUtcHourRange().to)) {
+      setError("Choisissez une heure déjà terminée.");
       return;
     }
 
-    loadAnalytics(from, to);
-  };
+    setManualPeriod({ from: start.toISOString(), to: end.toISOString() });
+    setDraft(null);
+  }
+
+  function followLatest() {
+    setError("");
+    setDraft(null);
+    setManualPeriod(null);
+    setRevision((current) => current + 1);
+  }
 
   const metrics = data?.items ?? [];
   const metricByName = new Map(metrics.map((item) => [item.metric, item]));
@@ -190,11 +225,14 @@ function AnalyticsPanel() {
         <span>{data?.meta?.total ?? 0} indicateurs</span>
       </div>
       <form className="analytics-period-form" onSubmit={applyPeriod}>
-        <label>Début<input type="datetime-local" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
-        <label>Fin<input type="datetime-local" value={to} onChange={(event) => setTo(event.target.value)} /></label>
+        <label>Début<input type="datetime-local" value={from} onChange={(event) => setDraft({ from: event.target.value, to })} /></label>
+        <label>Fin<input type="datetime-local" value={to} onChange={(event) => setDraft({ from, to: event.target.value })} /></label>
         <button type="submit" disabled={loading}>{loading ? "Chargement…" : "Actualiser les Analytics"}</button>
+        {(manualPeriod || draft) && <button type="button" onClick={followLatest}>Suivre la dernière heure</button>}
       </form>
-      <p className="analytics-footnote">{"\u00c0 l\u2019ouverture, la derni\u00e8re heure UTC compl\u00e8te est s\u00e9lectionn\u00e9e automatiquement. Vous pouvez toujours consulter une heure historique."}</p>
+      <p className="analytics-footnote">{manualPeriod
+        ? "Période historique sélectionnée."
+        : "La page suit automatiquement la dernière heure terminée. Modifiez les dates pour consulter l’historique."}</p>
       {error && <DataState type="error">{error}</DataState>}
       {loading && <DataState>Chargement des indicateurs Cloud…</DataState>}
       {!loading && orderedMetrics.length > 0 && (
@@ -203,8 +241,15 @@ function AnalyticsPanel() {
         </div>
       )}
       {!loading && orderedMetrics.length === 0 && (
-        <DataState type="warning">
-          {data?.empty_reason ?? data?.error ?? "Aucun KPI disponible pour cette période. Vérifiez la période et le cache analytique MP3."}
+        <DataState type={data ? "info" : "error"}>
+          {({
+            "no-data": "Aucune mesure ni prédiction reçue pendant cette heure.",
+            pending: "Des données sont disponibles pour cette heure. MP3 prépare les indicateurs.",
+            unknown: "Aucun indicateur disponible pour cette heure.",
+          })[visibleReport.empty] ?? (data ? "Aucun indicateur disponible pour cette heure." : "Impossible de lire les indicateurs MP3. Nouvel essai automatique.")}
+          {visibleReport.currentMeasurements > 0 && (
+            <> L’heure en cours contient déjà {visibleReport.currentMeasurements.toLocaleString("fr-FR")} mesures. Ses indicateurs seront affichés après la fin de l’heure.</>
+          )}
         </DataState>
       )}
       {latencyInvalid && (
@@ -216,7 +261,7 @@ function AnalyticsPanel() {
       <div className="analytics-two-columns">
         <div className="analytics-subpanel">
           <div className="analytics-subheading"><h3>Machines — classement du risque</h3><span>{risk?.meta?.total ?? 0} machines</span></div>
-          {risk?.error ? <DataState type="warning">{risk.error}</DataState> :
+          {risk?.error ? <DataState type="warning">Classement temporairement indisponible.</DataState> :
             riskItems.length ? (
               <ol className="analytics-risk-list">
                 {riskItems.slice(0, 8).map((item, index) => (
@@ -233,7 +278,7 @@ function AnalyticsPanel() {
         <div className="analytics-subpanel">
           <div className="analytics-subheading"><h3>Distribution par version du modèle</h3><span>{comparison?.meta?.total ?? 0} indicateurs</span></div>
           <p className="analytics-disclaimer">Ces données décrivent les distributions des prédictions ; elles ne mesurent pas la précision du modèle.</p>
-          {comparison?.error ? <DataState type="warning">{comparison.error}</DataState> :
+          {comparison?.error ? <DataState type="warning">Distribution temporairement indisponible.</DataState> :
             modelItems.length ? (
               <div className="analytics-model-list">
                 {modelItems.map((item) => (
@@ -247,7 +292,7 @@ function AnalyticsPanel() {
             ) : <DataState>Aucune donnée de comparaison de modèle pour cette heure.</DataState>}
         </div>
       </div>
-      {unavailable.length > 0 && (
+      {orderedMetrics.length > 0 && unavailable.length > 0 && (
         <details className="analytics-unavailable">
           <summary>{unavailable.length} métriques non calculables avec les données actuelles</summary>
           <ul>{unavailable.map(([name, reason]) => <li key={name}><strong>{name.replaceAll("_", " ")}</strong> : {reason}</li>)}</ul>

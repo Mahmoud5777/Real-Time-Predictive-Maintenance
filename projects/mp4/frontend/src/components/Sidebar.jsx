@@ -7,7 +7,8 @@ function Sidebar({ activePage, setActivePage, connectionError }) {
     { id: "alerts", label: "Alertes", icon: "⚠" },
     { id: "fog", label: "Surveillance Fog", icon: "☁" },
     { id: "events", label: "Événements et migrations", icon: "⇄" },
-    { id: "simulation", label: "Simulation Fog", icon: "↳" },
+    { id: "simulation", label: "Simulation de routage", icon: "↪" },
+    { id: "fog-simulation", label: "Simulation Fog", icon: "↳" },
   ];
 
   return (
@@ -29,6 +30,7 @@ function Sidebar({ activePage, setActivePage, connectionError }) {
             className={`sidebar-link ${
               activePage === item.id ? "active" : ""
             }`}
+            aria-current={activePage === item.id ? "page" : undefined}
             onClick={() => setActivePage(item.id)}
           >
             <span className="sidebar-icon">{item.icon}</span>

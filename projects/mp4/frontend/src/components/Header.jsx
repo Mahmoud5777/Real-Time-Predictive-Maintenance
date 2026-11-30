@@ -33,13 +33,17 @@ function Header({ activePage, connectionError, lastUpdated }) {
       title: "Surveillance Fog",
       description: "Suivez les ressources et les tâches des nœuds Fog.",
     },
+    simulation: {
+      title: "Simulation de routage",
+      description: "Suivez les machines de l’Atelier et testez le routage avec des scénarios Fog.",
+    },
+    "fog-simulation": {
+      title: "Simulation Fog",
+      description: "Testez la charge des machines et le routage collaboratif entre nœuds Fog.",
+    },
     events: {
       title: "Événements et migrations",
       description: "Consultez les traitements, migrations et événements Fog.",
-    },
-    simulation: {
-      title: "Simulation Fog",
-      description: "Testez la charge des machines et le routage collaboratif entre nœuds Fog.",
     },
   };
 
@@ -52,32 +56,36 @@ function Header({ activePage, connectionError, lastUpdated }) {
         <p>{currentPage.description}</p>
       </div>
 
-      <div className="header-right">
-        <div className={`system-status${connectionError ? " offline" : ""}`}>
-          <span className={`status-dot${connectionError ? " offline" : ""}`}></span>
-          {connectionError ? "API indisponible" : "Données synchronisées"}
-        </div>
+      {activePage === "simulation" ? (
+        <div className="system-status simulation">Scénario local</div>
+      ) : (
+        <div className="header-right">
+          <div className={`system-status${connectionError ? " offline" : ""}`}>
+            <span className={`status-dot${connectionError ? " offline" : ""}`}></span>
+            {connectionError ? "API indisponible" : "Données synchronisées"}
+          </div>
 
-        <div className="header-date">
-          {currentDate.toLocaleDateString("fr-FR", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          })}
-          {lastUpdated && (
-            <small>
-              Actualisé à{" "}
-              {lastUpdated.toLocaleTimeString("fr-FR", {
-                hour: "2-digit",
-                minute: "2-digit",
-                second: "2-digit",
-              })}
-              {" · "}
-              Actualisation toutes les 15 s
-            </small>
-          )}
+          <div className="header-date">
+            {currentDate.toLocaleDateString("fr-FR", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            })}
+            {lastUpdated && (
+              <small>
+                Actualisé à{" "}
+                {lastUpdated.toLocaleTimeString("fr-FR", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  second: "2-digit",
+                })}
+                {" · "}
+                Actualisation toutes les 15 s
+              </small>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </header>
   );
 }

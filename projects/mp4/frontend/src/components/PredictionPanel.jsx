@@ -9,6 +9,14 @@ function formatDate(value) {
     : date.toLocaleString("fr-FR");
 }
 
+const faultLabels = {
+  BEARING_WEAR: "Usure de roulement",
+  OVERHEATING: "Surchauffe",
+  IMBALANCE: "Déséquilibre",
+  ELECTRICAL_OVERLOAD: "Surcharge électrique",
+  MISALIGNMENT: "Désalignement",
+};
+
 function PredictionCard({ prediction }) {
   const rawScore = Number(prediction.risk_score);
   const hasValidScore =
@@ -19,6 +27,10 @@ function PredictionCard({ prediction }) {
     ? Math.min(100, Math.max(0, rawScore))
     : null;
   const severity = prediction.severity?.toUpperCase();
+  const fault = prediction.predicted_fault;
+  const faultLabel = fault && fault !== "NONE"
+    ? faultLabels[fault] ?? fault
+    : prediction.anomaly_detected ? "Cause non identifiée" : "Aucune défaillance suspectée";
 
   const getRiskLevel = () => {
     if (severity === "CRITICAL") return "high";
@@ -80,7 +92,7 @@ function PredictionCard({ prediction }) {
           <div className="prediction-item">
             <span>Défaillance suspectée</span>
             <strong>
-              {prediction.predicted_fault || "Aucune défaillance suspectée"}
+              {faultLabel}
             </strong>
           </div>
           <div className="prediction-item">

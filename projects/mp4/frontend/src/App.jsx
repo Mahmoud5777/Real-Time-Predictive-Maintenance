@@ -7,9 +7,10 @@ import MachineTable from "./components/MachineTable";
 import MeasurementPanel from "./components/MeasurementPanel";
 import PredictionPanel from "./components/PredictionPanel";
 import FogNodePanel from "./components/FogNodePanel";
+import FogSimulationPanel from "./components/FogSimulationPanel";
 import TaskEventsPanel from "./components/TaskEventsPanel";
 import AnalyticsPanel from "./components/AnalyticsPanel";
-import FogSimulationPanel from "./components/FogSimulationPanel";
+import SchedulingSimulator from "./components/SchedulingSimulator";
 import {
   DEFAULT_PAGE_SIZE,
   getAlertPage,
@@ -17,9 +18,17 @@ import {
   getMigrationPage,
   getMeasurementPage,
   getPredictionPage,
+  getRecentFogCompletions,
   getSupervisionPage,
   getTaskEventPage,
 } from "./services/dashboardService";
+import {
+  makeSimulatedMigration,
+  mergeSimulatedMigrations,
+  readSimulatedMigrations,
+  saveSimulatedMigration,
+  subscribeToSimulatedMigrations,
+} from "./services/simulatedMigrations";
 import "./App.css";
 import "./analytics.css";
 
@@ -30,6 +39,17 @@ const EMPTY_PAGE = {
   offset: 0,
 };
 const EMPTY_MACHINES = [];
+const EMPTY_FOG_NODES = [];
+const EVENT_HASHES = {
+  tasks: "#events",
+  migrations: "#migrations",
+  simulated: "#migrations-simulees",
+  supervision: "#supervision",
+};
+
+function eventTabFromUrl() {
+  return Object.keys(EVENT_HASHES).find((tab) => EVENT_HASHES[tab] === window.location.hash);
+}
 
 function getMachineHealthStatus(machine) {
   const status = machine.status?.toLowerCase();
@@ -46,9 +66,28 @@ function correctOffset(page, offset, setOffset) {
   }
 }
 
+function writePageUrl(page, machineId, eventTab = "tasks") {
+  const url = new URL(window.location.href);
+  if (page === "machines" && machineId) {
+    url.searchParams.set("machine", machineId);
+  } else {
+    url.searchParams.delete("machine");
+  }
+  const simulationHash = { simulation: "#simulation", "fog-simulation": "#simulation-fog" };
+  url.hash = page === "events" ? EVENT_HASHES[eventTab] : simulationHash[page] ?? "";
+  window.history.replaceState(null, "", url);
+}
+
 function App() {
-  const [activePage, setActivePage] = useState("overview");
-  const [selectedMachineIdState, setSelectedMachineIdState] = useState("");
+  const [activePage, setActivePage] = useState(() => {
+    if (new URLSearchParams(window.location.search).has("machine")) return "machines";
+    if (eventTabFromUrl()) return "events";
+    if (window.location.hash === "#simulation-fog") return "fog-simulation";
+    return window.location.hash === "#simulation" ? "simulation" : "overview";
+  });
+  const [selectedMachineIdState, setSelectedMachineIdState] = useState(
+    () => new URLSearchParams(window.location.search).get("machine") ?? ""
+  );
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -93,6 +132,18 @@ function App() {
   const [supervisionOffset, setSupervisionOffset] = useState(0);
   const [supervisionLoading, setSupervisionLoading] = useState(true);
   const [supervisionError, setSupervisionError] = useState(null);
+  const [eventTab, setEventTab] = useState(() => eventTabFromUrl() ?? "tasks");
+  const [simulatedMigrations, setSimulatedMigrations] = useState(readSimulatedMigrations);
+  const [simulationStorageError, setSimulationStorageError] = useState(false);
+
+  useEffect(() => subscribeToSimulatedMigrations((event) => {
+    setSimulatedMigrations((current) => mergeSimulatedMigrations(current, [event]));
+  }), []);
+
+  useEffect(() => {
+    const requestedMachine = new URLSearchParams(window.location.search).get("machine");
+    if (requestedMachine && window.location.hash) writePageUrl("machines", requestedMachine);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -140,34 +191,45 @@ function App() {
   const selectedMachineId = selectedMachineIdState;
 
   useEffect(() => {
-    if (!selectedMachineId) return undefined;
+    if (activePage !== "machines" || !selectedMachineId) return undefined;
     let active = true;
+    let requestInFlight = false;
+    let historyLoaded = false;
 
-    getMeasurementPage({
-      machineId: selectedMachineId,
-      limit: DEFAULT_PAGE_SIZE,
-      offset: measurementOffset,
-    })
-      .then((page) => {
+    async function refreshMeasurements() {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      const readHistory = !historyLoaded || measurementOffset === 0;
+      const readPage = (offset, limit) =>
+        getMeasurementPage({ machineId: selectedMachineId, limit, offset });
+
+      try {
+        const pageRequest = readHistory ? readPage(measurementOffset, DEFAULT_PAGE_SIZE) : null;
+        const latestRequest = readHistory && measurementOffset === 0 ? pageRequest : readPage(0, 1);
+        const [page, latest] = await Promise.all([pageRequest, latestRequest]);
         if (!active) return;
-        setMeasurementPage(page);
-        setMeasurementError(null);
-        if (measurementOffset === 0) {
-          setLatestMeasurement(page.items[0] ?? null);
+        setLatestMeasurement(latest.items[0] ?? null);
+        if (page) {
+          historyLoaded = true;
+          setMeasurementPage(page);
+          correctOffset(page, measurementOffset, setMeasurementOffset);
         }
-        correctOffset(page, measurementOffset, setMeasurementOffset);
-      })
-      .catch((err) => {
+        setMeasurementError(null);
+      } catch (err) {
         if (active) setMeasurementError(err.message);
-      })
-      .finally(() => {
+      } finally {
+        requestInFlight = false;
         if (active) setMeasurementLoading(false);
-      });
+      }
+    }
 
+    refreshMeasurements();
+    const timer = window.setInterval(refreshMeasurements, 2_000);
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
-  }, [selectedMachineId, measurementOffset, refreshVersion]);
+  }, [activePage, selectedMachineId, measurementOffset]);
 
   useEffect(() => {
     if (activePage !== "predictions") return undefined;
@@ -302,27 +364,17 @@ function App() {
     };
   }, [activePage, supervisionOffset, refreshVersion]);
 
-  if (loading) {
-    return (
-      <div className="dashboard-loading" role="status" aria-live="polite">
-        Chargement du dashboard...
-      </div>
-    );
-  }
+  const { recentAlerts, alertCounts, fogNodes, machineTotal, fogNodeTotal } = dashboardData ?? {};
+  const [recentCompletions, setRecentCompletions] = useState({});
 
-  if (error && !dashboardData) {
-    return (
-      <div className="dashboard-error" role="alert">
-        Erreur : {error}
-      </div>
-    );
-  }
-
-  const recentAlerts = dashboardData.recentAlerts;
-  const alertCounts = dashboardData.alertCounts;
-  const fogNodes = dashboardData.fogNodes;
-  const machineTotal = dashboardData.machineTotal;
-  const fogNodeTotal = dashboardData.fogNodeTotal;
+  useEffect(() => {
+    if (activePage !== "fog" || !fogNodes?.length) return undefined;
+    let active = true;
+    getRecentFogCompletions(fogNodes).then((totals) => {
+      if (active) setRecentCompletions(totals);
+    });
+    return () => { active = false; };
+  }, [activePage, fogNodes]);
 
   const normalMachines = machines.filter(
     (machine) => getMachineHealthStatus(machine) === "normal"
@@ -378,9 +430,15 @@ function App() {
     setAlertFilters((current) => ({ ...current, [name]: value }));
     setAlertOffset(0);
   };
-  const setActivePageWithLoading = (page) => {
+  const selectEventTab = (tab) => {
+    setEventTab(tab);
+    writePageUrl("events", selectedMachineId, tab);
+  };
+  const setActivePageWithLoading = (page, requestedTab = "tasks") => {
     if (page === activePage) return;
     setActivePage(page);
+    if (page === "events") selectEventTab(requestedTab);
+    else writePageUrl(page, selectedMachineId);
     if (page === "predictions") {
       setPredictionLoading(true);
       setPredictionError(null);
@@ -423,6 +481,11 @@ function App() {
     setSupervisionLoading(true);
     setSupervisionOffset(offset);
   };
+  const recordSimulatedMigration = (machineId, sourceNode, destinationNode) => {
+    const event = makeSimulatedMigration(machineId, sourceNode, destinationNode);
+    if (!saveSimulatedMigration(event)) setSimulationStorageError(true);
+    setSimulatedMigrations((current) => mergeSimulatedMigrations(current, [event]));
+  };
 
   return (
     <div className="dashboard">
@@ -438,14 +501,35 @@ function App() {
           connectionError={error}
           lastUpdated={lastUpdated}
         />
-        {error && (
+        {activePage !== "simulation" && error && dashboardData && (
           <div className="dashboard-refresh-error" role="alert">
             Échec de l’actualisation : {error}. Les dernières données reçues sont
             conservées ; une nouvelle tentative aura lieu automatiquement.
           </div>
         )}
 
-        {activePage === "overview" && (
+        <div hidden={activePage !== "simulation"}>
+          <SchedulingSimulator
+            active={activePage === "simulation"}
+            liveMachines={machines}
+            liveNodes={fogNodes ?? EMPTY_FOG_NODES}
+            dashboardError={error}
+            machineId={selectedMachineId}
+            onSelectMachine={setSelectedMachineIdState}
+            onOpenMachine={() => setActivePageWithLoading("machines")}
+            onNavigate={setActivePageWithLoading}
+            onSimulatedMigration={recordSimulatedMigration}
+          />
+        </div>
+        {activePage !== "simulation" && activePage !== "events" && !dashboardData && (
+          loading ? (
+            <div className="dashboard-loading" role="status">Chargement du dashboard…</div>
+          ) : (
+            <div className="dashboard-error" role="alert">Erreur : {error}</div>
+          )
+        )}
+
+        {dashboardData && activePage === "overview" && (
           <div className="dashboard-content">
             <section className="stats-grid">
               <StatCard
@@ -489,7 +573,7 @@ function App() {
                 {zones.map((zone) => (
                   <div className="zone-card" key={zone.name}>
                     <h3>Zone {zone.name}</h3>
-                    <div className="zone-status-bar">
+                    <div className="zone-status-bar" aria-hidden="true">
                       {zone.normal > 0 && (
                         <div className="zone-bar-normal" style={{ flex: zone.normal }} />
                       )}
@@ -498,6 +582,9 @@ function App() {
                       )}
                       {zone.critical > 0 && (
                         <div className="zone-bar-critical" style={{ flex: zone.critical }} />
+                      )}
+                      {zone.other > 0 && (
+                        <div className="zone-bar-unavailable" style={{ flex: zone.other }} />
                       )}
                     </div>
                     <div className="zone-details">
@@ -529,7 +616,7 @@ function App() {
           </div>
         )}
 
-        {activePage === "machines" && (
+        {dashboardData && activePage === "machines" && (
           <div className="dashboard-content">
             <section className="machines-section">
               <MachineTable machines={machines} total={machineTotal} />
@@ -541,7 +628,9 @@ function App() {
                   aria-label="Machine sélectionnée"
                   value={selectedMachineId}
                   onChange={(event) => {
-                    setSelectedMachineIdState(event.target.value);
+                    const machineId = event.target.value;
+                    setSelectedMachineIdState(machineId);
+                    writePageUrl("machines", machineId);
                     setMeasurementOffset(0);
                     setMeasurementPage(EMPTY_PAGE);
                     setLatestMeasurement(null);
@@ -571,7 +660,7 @@ function App() {
           </div>
         )}
 
-        {activePage === "predictions" && (
+        {dashboardData && activePage === "predictions" && (
           <div className="dashboard-content">
             <section className="predictions-section">
               <div className="section-heading">
@@ -593,7 +682,7 @@ function App() {
           </div>
         )}
 
-        {activePage === "alerts" && (
+        {dashboardData && activePage === "alerts" && (
           <div className="dashboard-content">
             <section className="alerts-page-section">
               <div className="section-heading">
@@ -623,15 +712,25 @@ function App() {
           </div>
         )}
 
-        {activePage === "fog" && (
+        {dashboardData && activePage === "fog" && (
           <div className="dashboard-content">
             <section className="fog-section">
               <div className="section-heading">
                 <h2>État des nœuds Fog</h2>
                 <span>{fogNodeTotal} nœuds disponibles</span>
               </div>
-              <FogNodePanel nodes={fogNodes} />
+              <FogNodePanel nodes={fogNodes} recentCompletions={recentCompletions} />
             </section>
+          </div>
+        )}
+
+        {dashboardData && activePage === "fog-simulation" && (
+          <div className="dashboard-content">
+            <FogSimulationPanel
+              machines={machines}
+              latestMeasurements={dashboardData.latestMeasurements}
+              latestPredictions={dashboardData.latestPredictions}
+            />
           </div>
         )}
 
@@ -642,6 +741,8 @@ function App() {
                 <h2>Historique des événements</h2>
               </div>
               <TaskEventsPanel
+                activeTab={eventTab}
+                onSelectTab={selectEventTab}
                 events={taskEventPage.items}
                 total={taskEventPage.total}
                 offset={taskEventOffset}
@@ -655,6 +756,8 @@ function App() {
                 onMigrationPageChange={changeMigrationPage}
                 migrationLoading={migrationLoading}
                 migrationError={migrationError}
+                simulatedMigrations={simulatedMigrations}
+                simulationStorageError={simulationStorageError}
                 supervisionEvents={supervisionPage.items}
                 supervisionTotal={supervisionPage.total}
                 supervisionOffset={supervisionOffset}
@@ -663,16 +766,6 @@ function App() {
                 supervisionError={supervisionError}
               />
             </section>
-          </div>
-        )}
-
-        {activePage === "simulation" && (
-          <div className="dashboard-content">
-            <FogSimulationPanel
-              machines={machines}
-              latestMeasurements={dashboardData.latestMeasurements}
-              latestPredictions={dashboardData.latestPredictions}
-            />
           </div>
         )}
       </main>

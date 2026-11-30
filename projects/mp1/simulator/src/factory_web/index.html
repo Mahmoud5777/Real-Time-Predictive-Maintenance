@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atelier de simulation | MP1</title>
+  <link href="/assets/factory.css" rel="stylesheet">
+  <script type="module" src="/assets/factory.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>Atelier MP1</span></div>
+      <div class="connection">
+        <span id="connection" data-state="waiting">Connexion MQTT…</span>
+        <a id="dashboard" href="http://localhost:3001/" target="_blank" rel="noopener">Ouvrir le dashboard <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+  </header>
+  <main class="layout">
+    <header class="intro">
+      <div>
+        <h1>Atelier de simulation</h1>
+        <p>Réglez les machines de l’usine et publiez leurs mesures vers le dashboard.</p>
+      </div>
+      <div class="stream">
+        <span id="stream-state">Flux arrêté</span>
+        <button id="stream" class="button secondary" type="button" disabled>Démarrer le flux</button>
+      </div>
+    </header>
+    <div id="notice" class="notice" role="status" hidden></div>
+    <div class="workspace">
+      <section class="factory-floor" aria-labelledby="floor-title">
+        <div class="section-heading">
+          <h2 id="floor-title">Parc machines</h2>
+          <span id="machine-count"></span>
+        </div>
+        <div id="zones"><p class="empty">Chargement du parc…</p></div>
+      </section>
+      <aside class="editor" aria-labelledby="editor-title">
+        <div class="editor-heading">
+          <div><h2 id="editor-title" tabindex="-1">Réglages</h2><p id="editor-subtitle">Sélectionnez une machine.</p></div>
+        </div>
+        <form id="controls" hidden>
+          <fieldset id="fields">
+            <legend class="sr-only">Commandes de la machine</legend>
+            <div class="load-field">
+              <div class="load-title"><label for="load">Charge simulée</label><output id="load-value" for="load">75 %</output></div>
+              <input type="range" name="load" id="load" min="0" max="120" value="75">
+              <div class="scale" aria-hidden="true"><span>0 %</span><span>Nominale 75 %</span><span>120 %</span></div>
+            </div>
+            <label class="state-field">État de fonctionnement
+              <select name="state" id="state">
+                <option value="RUNNING">En marche</option>
+                <option value="IDLE">Au repos</option>
+                <option value="STOPPED">À l’arrêt</option>
+                <option value="FAULT">En défaut</option>
+              </select>
+            </label>
+            <details class="sensor-controls">
+              <summary>Réglages des capteurs</summary>
+              <p>Un champ vide utilise la valeur calculée à partir de la charge.</p>
+              <div id="sensor-inputs" class="sensor-inputs"></div>
+            </details>
+          </fieldset>
+          <button type="submit" id="publish" class="button primary" disabled>Publier la mesure</button>
+        </form>
+        <section id="last-reading" class="last-reading" aria-live="off" hidden>
+          <h3>Dernière publication MQTT</h3>
+          <p id="reading-time"></p>
+          <dl id="reading-values"></dl>
+        </section>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

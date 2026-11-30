@@ -31,9 +31,20 @@ PROFILES: dict[str, MachineProfile] = {
 }
 
 
-def power_kw(current: np.ndarray) -> np.ndarray:
+def power_kw(current: float | np.ndarray) -> float | np.ndarray:
     """Three-phase electrical power (kW): sqrt(3) * U * I * cos(phi) / 1000."""
     return SQRT3 * VOLTAGE_V * current * POWER_FACTOR / 1000.0
+
+
+def signals_for_load(profile: MachineProfile, relative_load: float | np.ndarray) -> dict:
+    """Ideal readings before noise and thermal inertia at the given relative load."""
+    return {
+        "speed": profile.speed * (1 - 0.02 * (relative_load - 1)),
+        "current": profile.current * (0.5 + 0.5 * relative_load),
+        "vibration": profile.vibration * (0.85 + 0.15 * relative_load),
+        "temperature": profile.ambient + (profile.temperature - profile.ambient) * relative_load,
+        "pressure": None if profile.pressure is None else profile.pressure * (0.95 + 0.05 * relative_load),
+    }
 
 
 def simulate_normal(
@@ -54,14 +65,16 @@ def simulate_normal(
     load = np.clip(load, 0.3, 1.0)
     rel = load / LOAD_NOMINAL            # 1.0 = nominal load
 
+    ideal = signals_for_load(profile, rel)
+
     # 2) Load-dependent signals (physically coherent)
-    speed = profile.speed * (1 - 0.02 * (rel - 1)) + rng.normal(0, 0.003 * profile.speed, n_steps)
-    current = profile.current * (0.5 + 0.5 * rel) + rng.normal(0, 0.02 * profile.current, n_steps)
-    vibration = profile.vibration * (0.85 + 0.15 * rel) + rng.normal(0, 0.05 * profile.vibration, n_steps)
+    speed = ideal["speed"] + rng.normal(0, 0.003 * profile.speed, n_steps)
+    current = ideal["current"] + rng.normal(0, 0.02 * profile.current, n_steps)
+    vibration = ideal["vibration"] + rng.normal(0, 0.05 * profile.vibration, n_steps)
     vibration = np.clip(vibration, 0, None)
 
     # 3) Temperature follows the load with thermal inertia (first-order lag)
-    target = profile.ambient + (profile.temperature - profile.ambient) * rel
+    target = ideal["temperature"]
     alpha = dt_s / (thermal_tau_s + dt_s)
     temp = np.empty(n_steps)
     temp[0] = target[0]
@@ -73,7 +86,7 @@ def simulate_normal(
     if profile.pressure is None:
         pressure = np.full(n_steps, np.nan)
     else:
-        pressure = profile.pressure * (0.95 + 0.05 * rel) + rng.normal(0, 0.02 * profile.pressure, n_steps)
+        pressure = ideal["pressure"] + rng.normal(0, 0.02 * profile.pressure, n_steps)
 
     # 5) Grid frequency: ~50 Hz with tiny noise
     frequency = GRID_HZ + rng.normal(0, 0.05, n_steps)

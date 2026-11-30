@@ -1,4 +1,4 @@
-function FogNodePanel({ nodes }) {
+function FogNodePanel({ nodes, recentCompletions }) {
   if (!nodes || nodes.length === 0) {
     return (
       <div className="fog-panel">
@@ -65,6 +65,7 @@ function FogNodePanel({ nodes }) {
         {nodes.map((node) => {
           const loadLevel = getLoadLevel(node.cpu_usage);
           const heartbeat = node.last_heartbeat ?? node.last_received_at;
+          const status = node.effective_supervision_status === "UNREACHABLE" ? "offline" : node.status;
 
           return (
             <div className="fog-card" key={node.node_id}>
@@ -74,8 +75,8 @@ function FogNodePanel({ nodes }) {
                   <p>Zone {node.zone}</p>
                 </div>
 
-                <span className={`fog-status ${node.status}`}>
-                  {statusLabels[node.status] ?? node.status}
+                <span className={`fog-status ${status}`}>
+                  {statusLabels[status] ?? status}
                 </span>
               </div>
 
@@ -116,6 +117,10 @@ function FogNodePanel({ nodes }) {
                 <div>
                   <span>Tâches actives</span>
                   <strong>{node.active_tasks ?? "N/D"}</strong>
+                </div>
+                <div className="fog-completions">
+                  <span>Tâches terminées sur la dernière minute</span>
+                  <strong>{recentCompletions[node.node_id] ?? "N/D"}</strong>
                 </div>
               </div>
 

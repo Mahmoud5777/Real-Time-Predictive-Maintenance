@@ -240,7 +240,9 @@ export async function getDashboardData() {
     const measurementState = measurement?.state?.toUpperCase();
     let status = "unknown";
 
-    if (
+    if (measurementState === "STOPPED" || measurementState === "OFFLINE") {
+      status = "offline";
+    } else if (
       predictionSeverity === "CRITICAL" ||
       measurementState === "FAULT" ||
       measurementState === "CRITICAL"
@@ -248,8 +250,6 @@ export async function getDashboardData() {
       status = "critical";
     } else if (predictionSeverity === "WARNING") {
       status = "warning";
-    } else if (measurementState === "STOPPED" || measurementState === "OFFLINE") {
-      status = "offline";
     } else if (measurementState === "IDLE") {
       status = "idle";
     } else if (
@@ -261,7 +261,7 @@ export async function getDashboardData() {
       status = "operational";
     }
 
-    return { ...machine, status };
+    return { ...machine, status, latestMeasurement: measurement };
   });
 
   return {
@@ -333,12 +333,33 @@ export function getAlertPage({ filters, limit, offset, machines = [] }) {
   );
 }
 
-export function getTaskEventPage({ limit, offset, status }) {
+export async function getRecentFogCompletions(nodes) {
+  const since = new Date(Date.now() - 60_000).toISOString();
+  const totals = await Promise.all(nodes.map(async ({ node_id }) => {
+    try {
+      const page = await getTaskEventPage({
+        limit: 1,
+        status: "COMPLETED",
+        destinationFog: node_id,
+        since,
+      });
+      return [node_id, page.total];
+    } catch {
+      return [node_id, null];
+    }
+  }));
+  return Object.fromEntries(totals);
+}
+
+export function getTaskEventPage({ limit, offset, status, destinationFog, since }) {
   return getNormalizedPage(
     "/api/v1/tasks/events",
     {
       status,
-      sort: "-created_at",
+      destination_fog: destinationFog,
+      from: since,
+      time_field: since ? "occurred_at" : undefined,
+      sort: "-occurred_at",
       limit,
       offset,
     },

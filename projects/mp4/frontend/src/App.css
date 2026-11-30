@@ -379,6 +379,10 @@ body {
   background: #dc2626;
 }
 
+.zone-bar-unavailable {
+  background: #64748b;
+}
+
 .zone-details {
   display: flex;
   flex-direction: column;
@@ -1300,6 +1304,10 @@ body {
   background: #111827;
 }
 
+.fog-completions {
+  grid-column: 1 / -1;
+}
+
 .fog-metrics span {
   display: block;
   margin-bottom: 6px;
@@ -1467,6 +1475,7 @@ body {
 }
 
 .task-event-status.migrated,
+.task-event-status.simulated,
 .task-event-status.recovering {
   background: #1e3a8a55;
   color: #93c5fd;
@@ -2114,7 +2123,6 @@ body {
     grid-template-columns: 1fr;
   }
 }
-
 
 /* ==================================================
    SIMULATION FOG PAGE

@@ -36,6 +36,7 @@ function TaskEventCard({ event }) {
     queued: "En attente",
     running: "En cours",
     migrated: "Migrée",
+    simulated: "Simulée",
     completed: "Terminée",
     failed: "Échouée",
     recovered: "Récupérée",
@@ -159,8 +160,7 @@ function TaskEventCard({ event }) {
       </div>
 
       <div className="task-event-footer">
-        Événement : {event.event_id ?? "Non disponible"}
-        {" — "}
+        {status !== "simulated" && <>Événement : {event.event_id ?? "Non disponible"}{" — "}</>}
         <span>Date : {formatDate(event.timestamp)}</span>
       </div>
     </article>
@@ -168,6 +168,8 @@ function TaskEventCard({ event }) {
 }
 
 function TaskEventsPanel({
+  activeTab,
+  onSelectTab,
   events = [],
   total = events.length,
   offset = 0,
@@ -181,6 +183,8 @@ function TaskEventsPanel({
   onMigrationPageChange,
   migrationLoading = false,
   migrationError,
+  simulatedMigrations = [],
+  simulationStorageError = false,
   supervisionEvents = [],
   supervisionTotal = supervisionEvents.length,
   supervisionOffset = 0,
@@ -188,93 +192,71 @@ function TaskEventsPanel({
   supervisionLoading = false,
   supervisionError,
 }) {
-  const [activeTab, setActiveTab] = useState("tasks");
-  const showingTasks = activeTab === "tasks";
-  const showingSupervision = activeTab === "supervision";
-  const showingMigrations = activeTab === "migrations";
-  const items = showingSupervision
-    ? supervisionEvents
-    : showingMigrations
-      ? migrationEvents
-      : events;
-  const itemTotal = showingSupervision
-    ? supervisionTotal
-    : showingMigrations
-      ? migrationTotal
-      : total;
-  const itemOffset = showingSupervision
-    ? supervisionOffset
-    : showingMigrations
-      ? migrationOffset
-      : offset;
-  const isLoading = showingSupervision
-    ? supervisionLoading
-    : showingMigrations
-      ? migrationLoading
-      : loading;
-  const currentError = showingSupervision
-    ? supervisionError
-    : showingMigrations
-      ? migrationError
-      : error;
-  const handlePageChange = showingSupervision
-    ? onSupervisionPageChange
-    : showingMigrations
-      ? onMigrationPageChange
-      : onPageChange;
-  const paginationLabel = showingSupervision
-    ? "enregistrements de supervision"
-    : showingMigrations
-      ? "événements MIGRATED"
-      : "événements";
-  const paginationSingularLabel = showingSupervision
-    ? "enregistrement de supervision"
-    : showingMigrations
-      ? "événement MIGRATED"
-      : "événement";
+  const [simulatedOffset, setSimulatedOffset] = useState(0);
+  const simulatedItems = (pageSize
+    ? simulatedMigrations.slice(simulatedOffset, simulatedOffset + pageSize)
+    : simulatedMigrations
+  ).map((event) => ({
+    ...event,
+    event_type: "migration",
+    status: "simulated",
+    reason: "Surcharge du Fog d’origine dans la simulation",
+  }));
+  const tabs = {
+    tasks: {
+      title: "Tous les événements de tâches", items: events, total, offset, loading, error,
+      onPageChange, plural: "événements", singular: "événement",
+    },
+    migrations: {
+      title: "Migrations réelles", items: migrationEvents, total: migrationTotal,
+      offset: migrationOffset, loading: migrationLoading, error: migrationError,
+      onPageChange: onMigrationPageChange, plural: "migrations réelles", singular: "migration réelle",
+    },
+    simulated: {
+      title: "Migrations simulées", items: simulatedItems, total: simulatedMigrations.length,
+      offset: simulatedOffset, onPageChange: setSimulatedOffset,
+      plural: "migrations simulées", singular: "migration simulée",
+    },
+    supervision: {
+      title: "Supervision", items: supervisionEvents, total: supervisionTotal,
+      offset: supervisionOffset, loading: supervisionLoading, error: supervisionError,
+      onPageChange: onSupervisionPageChange,
+      plural: "enregistrements de supervision", singular: "enregistrement de supervision",
+    },
+  };
+  const {
+    items, total: itemTotal, offset: itemOffset, loading: isLoading, error: currentError,
+    onPageChange: handlePageChange, plural: paginationLabel, singular: paginationSingularLabel,
+  } = tabs[activeTab];
 
   return (
     <div className="task-events-panel">
       <div className="task-events-heading">
         <div>
           <h2>Événements Fog et tâches</h2>
-          <p>Les événements et l’historique de supervision sont paginés séparément.</p>
+          <p>Suivez les événements du scheduler MP2 et les transferts testés dans la simulation.</p>
         </div>
       </div>
 
       <div className="event-tabs" role="tablist" aria-label="Type d’historique">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={showingTasks}
-          className={showingTasks ? "active" : ""}
-          onClick={() => setActiveTab("tasks")}
-        >
-          Tous les événements de tâches ({total})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={showingMigrations}
-          className={showingMigrations ? "active" : ""}
-          onClick={() => setActiveTab("migrations")}
-        >
-          Événements MIGRATED ({migrationTotal})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={showingSupervision}
-          className={showingSupervision ? "active" : ""}
-          onClick={() => setActiveTab("supervision")}
-        >
-          Supervision ({supervisionTotal})
-        </button>
+        {Object.entries(tabs).map(([id, tab]) => (
+          <button key={id} type="button" role="tab" aria-selected={activeTab === id}
+            className={activeTab === id ? "active" : ""}
+            onClick={() => onSelectTab(id)}>
+            {tab.title} ({tab.total})
+          </button>
+        ))}
       </div>
 
       <span className="task-events-count">
         {itemTotal} {itemTotal === 1 ? paginationSingularLabel : paginationLabel}
       </span>
+      {activeTab === "simulated" && (
+        <p>{simulationStorageError
+          ? "Le stockage du navigateur est indisponible. Certains essais ne seront pas conservés après rechargement."
+          : "Les migrations simulées sont enregistrées dans ce navigateur."}
+        </p>
+      )}
       {currentError && <p className="panel-error" role="alert">{currentError}</p>}
       {isLoading && items.length === 0 && (
         <p role="status">Chargement de l’historique…</p>
@@ -283,7 +265,9 @@ function TaskEventsPanel({
         <p>
           {currentError
             ? "L’historique n’a pas pu être chargé."
-            : "Aucun événement correspondant."}
+            : activeTab === "simulated"
+              ? "Lancez un essai qui transfère une tâche vers un autre Fog pour l’afficher ici."
+              : "Aucun événement correspondant."}
         </p>
       )}
 
