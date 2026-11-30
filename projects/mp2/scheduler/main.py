@@ -1,4 +1,4 @@
-import asyncio
+﻿import asyncio
 import logging
 import os
 from time import monotonic
@@ -194,120 +194,93 @@ def handle_task_event(payload: dict):
 
 async def recover_tasks_from_failed_node(failed_fog_id: str):
     """Recover unfinished tasks from an offline Fog node."""
-
-    logger.warning(
-        "Starting task recovery for failed node %s",
-        failed_fog_id,
-    )
-
+    logger.warning("Starting task recovery for failed node %s", failed_fog_id)
     tasks = task_registry.claim_tasks_for_recovery(failed_fog_id)
-
     if not tasks:
         logger.info("No recoverable tasks found on %s", failed_fog_id)
-
-        detected_at = failure_detected_at.pop(failed_fog_id, None)
-
-        if detected_at is not None:
-            metrics.record_recovery_rto(
-                failed_fog=failed_fog_id,
-                duration_seconds=monotonic() - detected_at,
-            )
+        # Do not record RTO when zero tasks were actually recovered.
         return
 
     destination = select_recovery_destination(
         failed_fog_id=failed_fog_id,
         nodes=node_registry.get_all_nodes(),
     )
-
     if destination is None:
         logger.error("No available replacement Fog node for %s", failed_fog_id)
-
         for task in tasks:
             task_registry.release_recovery_claim(task["task_id"])
         return
 
     destination_fog_id = destination["fog_id"]
     destination_url = FOG_NODE_URLS.get(destination_fog_id)
-
     if destination_url is None:
-        logger.error(
-            "No URL configured for recovery destination %s",
-            destination_fog_id,
-        )
-
+        logger.error("No URL configured for recovery destination %s", destination_fog_id)
         for task in tasks:
             task_registry.release_recovery_claim(task["task_id"])
         return
 
     recovered_count = 0
-
     async with httpx.AsyncClient(timeout=5.0) as client:
         for task in tasks:
             task_id = task["task_id"]
-
             try:
                 response = await client.post(
                     f"{destination_url}/tasks/receive",
                     json=task["task"],
                 )
                 response.raise_for_status()
-
                 with pending_events_lock:
-                    updated = task_registry.update_destination(
-                        task_id,
-                        destination_fog_id,
-                    )
-
-                    pending_event = pending_task_events.pop(
-                        task_id,
-                        None,
-                    )
-
+                    updated = task_registry.update_destination(task_id, destination_fog_id)
+                    pending_event = pending_task_events.pop(task_id, None)
                     if updated and pending_event:
-                        task_registry.update_task_status(
-                            task_id,
-                            pending_event["status"],
-                            destination_fog=pending_event.get(
-                                "destination_fog"
-                            ),
-                        )
-                        record_task_metrics(pending_event)
-
+                        # Events from the old Fog are intentionally ignored after migration.
+                        if pending_event.get("destination_fog") == destination_fog_id:
+                            task_registry.update_task_status(
+                                task_id,
+                                pending_event["status"],
+                                destination_fog=destination_fog_id,
+                            )
+                            record_task_metrics(pending_event)
                 if not updated:
                     task_registry.release_recovery_claim(task_id)
                     continue
 
                 recovered_count += 1
-
                 metrics.record_migration(
                     source=failed_fog_id,
                     destination=destination_fog_id,
                     kind="RECOVERY",
                 )
+                # Publish recovery lifecycle event to MP3 through the established adapter.
+                try:
+                    recovered_event = TaskEvent(
+                        task_id=task["task_id"],
+                        task_type=task["task"].get("task_type", "UNKNOWN"),
+                        source_fog=failed_fog_id,
+                        destination_fog=destination_fog_id,
+                        priority=task["task"].get("priority", "MEDIUM"),
+                        status=TaskStatus.RECOVERED,
+                        created_at=datetime.fromisoformat(
+                            task["task"].get("created_at", datetime.utcnow().isoformat())
+                        ),
+                        reason="RECOVERY_AFTER_NODE_FAILURE",
+                    )
+                    mp3_adapter.publish_task_event(recovered_event, cloud_status="RECOVERED")
+                except (MP3ContractError, ValueError, TypeError) as exc:
+                    logger.warning("Recovery event not published to MP3 for %s: %s", task_id, exc)
 
-                logger.info(
-                    "Task %s successfully recovered on %s",
-                    task_id,
-                    destination_fog_id,
-                )
-
+                logger.info("Task %s successfully recovered on %s", task_id, destination_fog_id)
             except (httpx.HTTPError, KeyError, TypeError) as exc:
-                logger.exception(
-                    "Failed to recover task %s: %s",
-                    task_id,
-                    exc,
-                )
+                logger.exception("Failed to recover task %s: %s", task_id, exc)
                 task_registry.release_recovery_claim(task_id)
 
-    if recovered_count == len(tasks):
+    if recovered_count > 0 and recovered_count == len(tasks):
         detected_at = failure_detected_at.pop(failed_fog_id, None)
-
         if detected_at is not None:
             metrics.record_recovery_rto(
                 failed_fog=failed_fog_id,
                 duration_seconds=monotonic() - detected_at,
             )
-
 
 async def monitor_nodes():
     """Detect offline Fog nodes and retry task recovery periodically."""
@@ -735,3 +708,4 @@ async def dispatch_task(request: DispatchRequest):
 @app.post("/dispatch")
 async def dispatch_endpoint(request: DispatchRequest):
     return await dispatch_task(request)
+
