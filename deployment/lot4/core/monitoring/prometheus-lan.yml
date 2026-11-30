@@ -13,16 +13,16 @@ scrape_configs:
 
   - job_name: mp2-scheduler
     static_configs:
-      - targets: ["192.168.1.10:8100"]
+      - targets: ["26.250.184.112:8100"]
         labels: {service: scheduler, deployment: lan}
 
   - job_name: mp2-fog-nodes
     static_configs:
-      - targets: ["192.168.1.11:8101"]
+      - targets: ["26.219.29.97:8101"]
         labels: {deployment: lan, fog_id: fog-a}
-      - targets: ["192.168.1.12:8102"]
+      - targets: ["26.233.203.71:8102"]
         labels: {deployment: lan, fog_id: fog-b}
-      - targets: ["192.168.1.13:8103"]
+      - targets: ["26.114.116.8:8103"]
         labels: {deployment: lan, fog_id: fog-c}
 
   - job_name: mp2-health
@@ -30,13 +30,13 @@ scrape_configs:
     params:
       module: [http_2xx]
     static_configs:
-      - targets: ["http://192.168.1.10:8100/health"]
+      - targets: ["http://26.250.184.112:8100/health"]
         labels: {service: scheduler, deployment: lan}
-      - targets: ["http://192.168.1.11:8101/health"]
+      - targets: ["http://26.219.29.97:8101/health"]
         labels: {service: fog, fog_id: fog-a, deployment: lan}
-      - targets: ["http://192.168.1.12:8102/health"]
+      - targets: ["http://26.233.203.71:8102/health"]
         labels: {service: fog, fog_id: fog-b, deployment: lan}
-      - targets: ["http://192.168.1.13:8103/health"]
+      - targets: ["http://26.114.116.8:8103/health"]
         labels: {service: fog, fog_id: fog-c, deployment: lan}
     relabel_configs:
       - source_labels: [__address__]
@@ -51,7 +51,7 @@ scrape_configs:
     params:
       module: [tcp_connect]
     static_configs:
-      - targets: ["192.168.1.10:1883"]
+      - targets: ["26.250.184.112:1883"]
         labels: {service: mqtt-broker, deployment: lan}
     relabel_configs:
       - source_labels: [__address__]
