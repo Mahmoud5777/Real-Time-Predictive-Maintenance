@@ -16,7 +16,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from app.db.catalogue import initialize_catalogue
 from app.db.session import get_session
 from app.main import app
-from app.models.tables import Alert, FogNode, FogStatusHistory, Prediction, SensorData, Task, TaskEvent
+from app.models.tables import (
+    Alert,
+    FogNode,
+    FogStatusHistory,
+    Prediction,
+    SensorData,
+    Task,
+    TaskEvent,
+)
 from app.services import ingest
 from app.services.ingest import MODEL_BY_KIND, persist_batch
 

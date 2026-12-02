@@ -1,0 +1,46 @@
+name: MP2 CI
+
+on:
+  push:
+    paths:
+      - "projects/mp2/**"
+      - "projects/mp1/simulator/src/**"
+      - ".github/workflows/mp2-ci.yml"
+  pull_request:
+    paths:
+      - "projects/mp2/**"
+      - "projects/mp1/simulator/src/**"
+      - ".github/workflows/mp2-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: projects/mp2
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: projects/mp2/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Start Mosquitto (MQTT client tests use a real broker)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mosquitto
+          sudo systemctl restart mosquitto
+          sleep 2
+
+      - name: Run tests (tests marked "integration" need full services and are excluded)
+        run: python -m pytest -q

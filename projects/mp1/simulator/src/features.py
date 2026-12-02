@@ -132,6 +132,14 @@ class FeatureBuffer:
     def __len__(self) -> int:
         return len(self._rows)
 
+    def observe(self, reading: dict) -> None:
+        """Memorise une mesure SANS calculer de features (O(1)).
+
+        Utilise par un Fog de secours pour garder l'historique d'une zone au chaud : s'il doit
+        la reprendre, il n'a pas a re-attendre WARMUP secondes avant d'obtenir des predictions.
+        """
+        self._rows.append({s: float(reading[s]) for s in SIGNALS})
+
     def add(self, reading: dict) -> pd.Series | None:
         """Add one reading. Returns the feature vector, or None while warming up."""
         self._rows.append({s: float(reading[s]) for s in SIGNALS})

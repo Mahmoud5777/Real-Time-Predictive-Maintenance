@@ -34,10 +34,7 @@ function Add-Issue([string]$Type,[string]$Path,[string]$Details) {
 $requiredDirs = @(
  'projects\mp1\simulator','projects\mp1\industrial-simulation',
  'projects\mp2','projects\mp3','projects\mp4',
- 'deployment\lot4\automation','deployment\lot4\core',
- 'deployment\lot4\alternative-deployment',
- 'archive\lot4\lot4v3','archive\lot4\lot4_patch31',
- 'archive\lot4\legacy-infrastructure'
+ 'deployment\lot4\automation','deployment\lot4\core'
 )
 $missingDirs = @($requiredDirs | Where-Object { -not (Test-Path (Join-Path $RepoRoot $_) -PathType Container) })
 if ($missingDirs.Count -eq 0) { Add-Check 'Migrated directory structure' 'PASS' "All $($requiredDirs.Count) required directories exist." }

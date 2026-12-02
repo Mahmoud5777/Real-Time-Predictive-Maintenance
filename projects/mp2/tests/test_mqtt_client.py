@@ -1,7 +1,28 @@
 
+import os
+import socket
 import time
 
+import pytest
+
 from mqtt.mqtt_client import MQTTClient
+
+
+def _broker_available() -> bool:
+    host = os.getenv("MQTT_BROKER_HOST", "127.0.0.1")
+    port = int(os.getenv("MQTT_BROKER_PORT", "1883"))
+    try:
+        with socket.create_connection((host, port), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+# Ces tests utilisent un vrai broker MQTT : ils sont ignores (et non en echec) s'il est absent.
+pytestmark = pytest.mark.skipif(
+    not _broker_available(),
+    reason="broker MQTT indisponible (MQTT_BROKER_HOST/MQTT_BROKER_PORT)",
+)
 
 
 def test_mqtt_publish_and_receive():

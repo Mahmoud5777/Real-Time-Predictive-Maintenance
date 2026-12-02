@@ -1,0 +1,65 @@
+name: MP3 CI
+
+on:
+  push:
+    paths:
+      - "projects/mp3/**"
+      - "projects/mp1/industrial-simulation/contracts/**"
+      - ".github/workflows/mp3-ci.yml"
+  pull_request:
+    paths:
+      - "projects/mp3/**"
+      - "projects/mp1/industrial-simulation/contracts/**"
+      - ".github/workflows/mp3-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: projects/mp3/mp3-cloud
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: projects/mp3/mp3-cloud/requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Lint (Ruff)
+        run: ruff check .
+
+      - name: Check contract copies are identical (MP3 source of truth vs MP1 copy)
+        working-directory: .
+        run: diff -r projects/mp3/contracts projects/mp1/industrial-simulation/contracts
+
+      - name: Check data contract fixtures
+        run: python scripts/check_contract.py
+
+      - name: Run tests with PostgreSQL
+        run: python -m pytest -q --postgres

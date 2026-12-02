@@ -1,4 +1,6 @@
-﻿services:
+name: lot4-physical-central
+
+services:
   prometheus:
     image: prom/prometheus:v3.5.0
     container_name: lot4-prometheus
@@ -9,10 +11,13 @@
       - "--storage.tsdb.retention.time=15d"
       - "--web.enable-lifecycle"
     ports:
-      - "127.0.0.1:9090:9090"
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - ./prometheus-local.yml:/etc/prometheus/prometheus-local.yml:ro
-      - ./prometheus-lan.yml:/etc/prometheus/prometheus-lan.yml:ro
+      - type: bind
+        source: "${PROMETHEUS_LAN_CONFIG_PATH:-./prometheus-local.yml}"
+        target: /etc/prometheus/prometheus-lan.yml
+        read_only: true
       - ./alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
       - lot4-prometheus-data:/prometheus
     networks:
@@ -25,7 +30,7 @@
     command:
       - "--config.file=/etc/blackbox_exporter/blackbox.yml"
     ports:
-      - "127.0.0.1:9115:9115"
+      - "127.0.0.1:${BLACKBOX_PORT:-9115}:9115"
     volumes:
       - ./blackbox.yml:/etc/blackbox_exporter/blackbox.yml:ro
     networks:
@@ -36,7 +41,7 @@
     container_name: lot4-grafana
     restart: unless-stopped
     ports:
-      - "127.0.0.1:3002:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-3002}:3000"
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Define GRAFANA_ADMIN_PASSWORD in monitoring/.env}

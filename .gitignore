@@ -60,3 +60,14 @@ MP1_Industrial_Simulation/mp3-cloud/
 
 # Generated MP1 datasets in the consolidated module
 /projects/mp1/simulator/data/generated/
+
+# Sorties de test locales (ne jamais versionner)
+pytest_diagnostic*.txt
+*.junit.xml
+
+# Lot 4 generated runtime configuration
+/deployment/lot4/automation/config/generated/*
+!/deployment/lot4/automation/config/generated/.gitignore
+
+# Local Mosquitto authentication data
+/projects/mp2/mosquitto/mosquitto.auth.conf

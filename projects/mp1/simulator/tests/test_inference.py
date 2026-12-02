@@ -78,3 +78,27 @@ def test_prediction_result_has_contract_fields(setup):
     r = build_prediction_result(out, "FOG_A")
     assert {"message_id", "fog_id", *out} == set(r)
     assert len(r["message_id"]) == 26
+
+
+def test_observe_keeps_history_warm_without_scoring(setup):
+    """Un Fog de secours qui a seulement 'observe' une zone predit comme le Fog principal."""
+    data, _, path = setup
+    rows = [row_to_payload(r) for _, r in data[data["machine_id"] == "M02"].head(WARMUP + 80).iterrows()]
+    full = Predictor(path, persistence=5)
+    out_full = [full.predict(r) for r in rows]
+
+    standby = Predictor(path, persistence=5)
+    split = WARMUP + 20
+    for r in rows[:split]:
+        standby.observe(r)
+    assert not standby.warming_up("M02")                   # pas de nouveau prechauffage de 300 s
+    out_standby = [standby.predict(r) for r in rows[split:]]
+    # une fois la fenetre de persistance remplie (5), sorties identiques au flux complet
+    assert [o["risk_score"] for o in out_standby[5:]] == [o["risk_score"] for o in out_full[split + 5:]]
+    assert [o["anomaly"] for o in out_standby[5:]] == [o["anomaly"] for o in out_full[split + 5:]]
+
+
+def test_observe_rejects_unknown_machine(setup):
+    _, _, path = setup
+    with pytest.raises(ValueError):
+        Predictor(path).observe({"machine_id": "M99", "timestamp": "2026-11-01T00:00:00Z"})

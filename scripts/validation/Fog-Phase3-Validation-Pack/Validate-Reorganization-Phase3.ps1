@@ -28,11 +28,7 @@ $expectedDirs = @(
     'projects\mp3',
     'projects\mp4',
     'deployment\lot4\automation',
-    'deployment\lot4\core',
-    'deployment\lot4\alternative-deployment',
-    'archive\lot4\lot4v3',
-    'archive\lot4\lot4_patch31',
-    'archive\lot4\legacy-infrastructure'
+    'deployment\lot4\core'
 )
 $missingDirs = @()
 foreach ($dir in $expectedDirs) {

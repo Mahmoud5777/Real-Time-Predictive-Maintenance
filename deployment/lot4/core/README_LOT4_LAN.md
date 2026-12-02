@@ -1,5 +1,8 @@
-# Lot 4 — intégration LAN
+# Déploiement LAN Lot 4
 
-Le guide de référence en français est [README.md](README.md). Il couvre l’architecture, la simulation, le déploiement sur quatre PC, les IP, le pare-feu, Prometheus/Grafana, le dépannage et la validation.
+Cette page est conservée comme point d’entrée de compatibilité pour les outils de validation existants; elle ne définit pas un workflow distinct.
 
-Le rapport de vérification et les limites de tests figurent dans [FINALIZATION_REPORT.md](FINALIZATION_REPORT.md). La validation LAN physique reste à réaliser quand les quatre ordinateurs seront disponibles.
+- Le guide technique Core et la simulation locale : [README Core](README.md).
+- La procédure physique officielle sur Central et Fog A/B/C : [runbook Automation](../automation/README_DEPLOYMENT.md).
+
+La validation LAN physique doit être effectuée depuis Central lorsque les quatre machines sont disponibles. Les validations statiques ne remplacent pas ce test.

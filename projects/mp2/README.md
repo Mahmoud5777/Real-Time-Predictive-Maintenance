@@ -35,4 +35,4 @@ dynamic task scheduling.
 - mqtt/: MQTT communication
 - tests/: Automated tests
 - monitoring/: Monitoring configuration
-- docs/: Technical documentation
+- ../../docs/: Technical documentation (repository root)

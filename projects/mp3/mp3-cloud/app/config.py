@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     )
     mqtt_host: str = "localhost"
     mqtt_port: int = 1883
+    mqtt_username: str | None = Field(default=None, description="Authentification MQTT optionnelle")
+    mqtt_password: str | None = Field(default=None, repr=False)
     mqtt_client_id: str = Field(default="fog-cloud-ingest", min_length=1, max_length=64)
     mqtt_qos: int = Field(default=1, ge=1, le=1)
     mqtt_keepalive_seconds: int = Field(default=30, ge=5, le=3600)

@@ -52,3 +52,7 @@ class MP1Predictor:
 
     def predict(self, sensor_payload: dict[str, Any]) -> dict[str, Any]:
         return self._predictor.predict(sensor_payload)
+
+    def observe(self, sensor_payload: dict[str, Any]) -> None:
+        """Memorise une mesure sans la scorer (Fog de secours, voir common/takeover.py)."""
+        self._predictor.observe(sensor_payload)

@@ -75,7 +75,7 @@ flowchart TD
 | MP1 — Industrial Simulation & Predictive Maintenance | Industrial machine simulation, telemetry generation, feature engineering, failure detection and prediction | Python, Machine Learning, MQTT |
 | MP2 — Collaborative Fog Computing | Distributed task processing, scheduling, Fog-node collaboration, recovery and resilience | Python, FastAPI, MQTT, Docker |
 | MP3 — Cloud Backend | Centralized APIs, data persistence, operational analytics, supervision and backend services | Python, FastAPI, PostgreSQL, MQTT, Docker |
-| MP4 — Monitoring Dashboard | System visualization, monitoring dashboards, metrics and infrastructure observability | React, TypeScript, Vite, Prometheus, Grafana |
+| MP4 — Monitoring Dashboard | System visualization, monitoring dashboards, metrics and infrastructure observability | React, Vite, Prometheus, Grafana |
 
 Each mini-project has a dedicated development branch. The integration branch combines their work into the complete platform.
 
@@ -83,7 +83,7 @@ Each mini-project has a dedicated development branch. The integration branch com
 
 ## 4. Repository Structure
 
-The integration branch contains both the original module locations and a consolidated layout. The consolidated layout is the navigation target for new work; legacy locations remain while their contents and local changes are reconciled.
+The integration branch contains the current mini-projects and the maintained Lot 4 deployment workflow.
 
 ```text
 .
@@ -92,13 +92,12 @@ The integration branch contains both the original module locations and a consoli
 │   ├── mp2/ (Fog nodes, scheduler, MQTT and tests)
 │   ├── mp3/ (contracts and FastAPI cloud backend)
 │   └── mp4/ (dashboard, Prometheus and Grafana)
-├── deployment/lot4/ (core, automation, alternative-deployment)
-├── archive/lot4/ (superseded deployment variants retained for reference)
-├── docs/ (cross-project specifications and guides)
+├── deployment/lot4/ (core and automation)
+├── scripts/ (audit and validation utilities)
 └── .github/workflows/ (CI workflows)
 ```
 
-Module entry points are documented in `projects/mpN/README.md` and `deployment/lot4/README.md`. Older root-level module folders remain during reconciliation; use the consolidated paths for new work.
+Module entry points are documented in `projects/mpN/README.md`. For the four-PC Lot 4 workflow, start with the [Lot 4 deployment guide](deployment/lot4/README.md).
 ## 5. Technology Stack
 
 ### Industrial IoT and Simulation
@@ -124,7 +123,6 @@ Module entry points are documented in `projects/mpN/README.md` and `deployment/l
 
 ### Monitoring and Visualization
 - React
-- TypeScript
 - Vite
 - Prometheus
 - Grafana
@@ -275,16 +273,16 @@ Tests should be executed using the instructions and test configuration of the co
 
 ## 10. Distributed Deployment — Target Architecture
 
-The platform is being prepared for deployment across four physical computers.
+Lot 4 describes the distributed deployment of MP2 across four physical computers. The broader MP1–MP4 platform has separate component deployment procedures.
 
 ### Planned topology
 
 | Computer | Role |
 |---|---|
-| Central PC | Simulator, MQTT infrastructure, Scheduler, backend, dashboard and centralized monitoring |
-| Fog PC A | Fog Node A — Zone A |
-| Fog PC B | Fog Node B — Zone B |
-| Fog PC C | Fog Node C — Zone C |
+| Central PC | MP2 Scheduler, Mosquitto, Prometheus, Grafana and Blackbox Exporter |
+| Fog PC A | Independent Fog A service |
+| Fog PC B | Independent Fog B service |
+| Fog PC C | Independent Fog C service |
 
 ### Target Deployment Flow
 
@@ -310,16 +308,14 @@ flowchart TD
 
 The physical deployment phase will include:
 
-- Network connectivity between computers.
+- LAN/VPN connectivity between the four computers.
 - Static or reserved IP addresses.
-- MQTT connectivity over the local network.
-- Remote Scheduler-to-Fog communication.
-- Distributed service configuration.
-- Firewall configuration.
-- Monitoring of remote nodes.
-- Deployment and recovery procedures.
+- MQTT and Scheduler-to-Fog communication.
+- Role-specific configuration and firewall rules.
+- Central monitoring of Fog health and metrics.
+- Independent preparation, deployment, validation and shutdown of each Fog.
 
-The distributed physical deployment is a target phase and should not be considered complete until it has been validated on the actual computers.
+Follow the [Lot 4 deployment runbook](deployment/lot4/automation/README_DEPLOYMENT.md). Monitoring interfaces bind to loopback by default; the runbook documents the local port conflict with MP4.
 
 ---
 
@@ -339,6 +335,8 @@ Monitoring objectives include:
 - Operational metrics and dashboard visualization.
 
 Prometheus and Grafana are used within the monitoring stack, together with the project's dashboard interface.
+
+For Lot 4, Prometheus, Grafana and Blackbox Exporter run on Central and remain bound to `127.0.0.1`; this is separate from MP4's dashboard deployment.
 
 ---
 

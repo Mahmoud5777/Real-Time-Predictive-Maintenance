@@ -1,11 +1,23 @@
-# Lot 4 deployment
+# Lot 4 — Déploiement distribué
 
-Lot 4 coordinates local integration and the four-PC LAN deployment.
+Lot 4 déploie MP2 sur quatre PC reliés par LAN/VPN :
 
-- `core/`: maintained LAN and local-simulation configuration, monitoring, and validation scripts.
-- `automation/`: installation, configuration, and orchestration PowerShell scripts.
-- `alternative-deployment/`: a separate LAN deployment implementation retained because its scripts and configuration differ from `core/`.
+- **Central** : Scheduler MP2, Mosquitto et monitoring (Prometheus, Grafana, Blackbox Exporter).
+- **Fog A, Fog B et Fog C** : un service Fog indépendant sur chaque PC.
 
-Start with `core/README.md` for topology and prerequisites. Copy `.example` files to local `.env` files and supply machine-specific values; real `.env` files remain local.
+## Structure de référence
 
-Static validation scripts do not start services. Deployment and service start/stop scripts are operational tools.
+- [`core/`](core/) contient les fichiers Compose opérationnels, les configurations de monitoring et les scripts Core.
+- [`automation/`](automation/) contient la préparation JSON, la configuration protégée et l’orchestration PowerShell.
+
+## Workflow officiel
+
+Le runbook [`automation/README_DEPLOYMENT.md`](automation/README_DEPLOYMENT.md) est la procédure unique pour :
+
+1. confirmer les adresses et ports dans `automation/config/deployment.json`;
+2. préparer séparément Central et chaque rôle Fog;
+3. examiner puis, si nécessaire, appliquer les règles de pare-feu;
+4. déployer Central et chaque Fog indépendamment;
+5. démarrer, contrôler et arrêter le monitoring et les services.
+
+Les services de monitoring restent liés à `127.0.0.1`. Le gestionnaire refuse un port déjà occupé sans arrêter un autre projet; les ports Prometheus/Grafana peuvent notamment entrer en conflit avec MP4 sur le même PC.

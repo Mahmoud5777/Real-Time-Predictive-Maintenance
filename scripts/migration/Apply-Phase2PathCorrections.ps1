@@ -28,7 +28,7 @@ Add-Patch '.github\workflows\mp4-ci.yml' 'Project_Monitoring/.github/workflows' 
 foreach ($f in @('projects\mp4\docs\demo-guide.md','projects\mp4\docs\docker.md','projects\mp4\docs\monitoring.md')) { Add-Patch $f 'Project_Monitoring' 'projects/mp4' }
 
 # Lot4 Automation PowerShell: repository root is 3 levels above automation folder
-foreach ($f in @('Stop-Lot4.ps1','Deploy-Lot4.ps1','Install-Lot4.ps1','Configure-Monitoring.ps1','Set-Lot4Config.ps1')) {
+foreach ($f in @('Stop-Lot4.ps1','Deploy-Lot4.ps1','Install-Lot4.ps1','Set-Lot4Config.ps1')) {
   $p = "deployment\lot4\automation\$f"
   Add-Patch $p 'Join-Path $PSScriptRoot ".."' 'Join-Path $PSScriptRoot "..\..\.."'
   Add-Patch $p 'Join-Path $RepoRoot "Lot4_LAN_Integration"' 'Join-Path $RepoRoot "deployment\lot4\core"'
@@ -42,24 +42,13 @@ Add-Patch 'deployment\lot4\automation\Validate-DeploymentJson.ps1' "'Real-Time-P
 Add-Patch 'deployment\lot4\automation\Validate-DeploymentJson.ps1' "'mp1-simulator','Lot4_LAN_Integration\monitoring\grafana\provisioning\dashboards','Lot4_LAN_Integration\monitoring\grafana\provisioning\datasources'" "'projects\mp1\simulator','deployment\lot4\core\monitoring\grafana\provisioning\dashboards','deployment\lot4\core\monitoring\grafana\provisioning\datasources'"
 Add-Patch 'deployment\lot4\automation\Set-Lot4ConfigFromJson.ps1' "'Lot4_LAN_Integration\monitoring\prometheus-lan.template.yml'" "'core\monitoring\prometheus-lan.template.yml'"
 
-# Lot4 automation Compose relative paths (relative to deployment/lot4/automation/compose)
-foreach ($f in @('docker-compose.central.yml','docker-compose.fogs.yml')) {
-  $p = "deployment\lot4\automation\compose\$f"
-  Add-Patch $p '../../Real-Time-Predictive-Maintenance' '../../../../projects/mp2'
-  Add-Patch $p '../../mp1-simulator' '../../../../projects/mp1/simulator'
-  Add-Patch $p '../../Lot4_LAN_Integration/monitoring' '../../core/monitoring'
-  Add-Patch $p '../../Lot4_LAN_Integration\monitoring' '../../core\monitoring'
-}
-
 # Lot4 Core scripts: RepositoryRoot defaults and core bundle paths
-foreach ($f in @('Render-Prometheus-LAN.ps1','Start-FogPC.ps1','Stop-FogPC.ps1','Test-Lot4.ps1','Validate-Lot4-Config.ps1','Update-Lot4-Dashboard.ps1')) {
+foreach ($f in @('Test-Lot4.ps1','Validate-Lot4-Config.ps1','Update-Lot4-Dashboard.ps1')) {
   $p = "deployment\lot4\core\scripts\$f"
   Add-Patch $p "Join-Path `$PSScriptRoot '..\..'" "Join-Path `$PSScriptRoot '..\..\..\..'"
   Add-Patch $p 'Lot4_LAN_Integration\' 'deployment\lot4\core\'
   Add-Patch $p 'Real-Time-Predictive-Maintenance\' 'projects\mp2\'
 }
-Add-Patch 'deployment\lot4\core\deployment\Start-Central.ps1' "Join-Path `$Root '..'" "Join-Path `$Root '..\..\..'"
-Add-Patch 'deployment\lot4\core\deployment\Start-Central.ps1' "'Real-Time-Predictive-Maintenance'" "'projects\mp2'"
 Add-Patch 'deployment\lot4\core\deployment\Configure-Firewall.ps1' "Split-Path `$PSScriptRoot -Parent" "Split-Path `$PSScriptRoot -Parent"
 
 # Core Compose files: paths relative to deployment/lot4/core/<compose-folder>

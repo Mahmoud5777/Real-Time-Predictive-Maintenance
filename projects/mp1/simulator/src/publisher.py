@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
 from datetime import datetime, timezone
 
@@ -22,6 +23,8 @@ def publish(csv_path: str, host: str, port: int, speed: float, live: bool,
             qos: int, limit_s: int | None) -> None:
     data = pd.read_csv(csv_path, parse_dates=["timestamp"])
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="mp1-simulator")
+    if os.getenv("MP1_MQTT_USERNAME"):                      # authentification optionnelle
+        client.username_pw_set(os.getenv("MP1_MQTT_USERNAME"), os.getenv("MP1_MQTT_PASSWORD"))
     client.connect(host, port, keepalive=30)
     client.loop_start()
 

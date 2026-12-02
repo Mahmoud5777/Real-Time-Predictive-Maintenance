@@ -6,10 +6,17 @@ from pydantic import ValidationError
 
 from src.contract import MachineData
 
-FIXTURES = Path(__file__).resolve().parents[2] / "contracts" / "fixtures"
+_HERE = Path(__file__).resolve()
+# Fixtures du contrat MP3 : on cherche dans les emplacements possibles du monorepo.
+_CANDIDATES = [
+    _HERE.parents[2] / "contracts" / "fixtures",                           # ancienne disposition
+    _HERE.parents[2].parent / "industrial-simulation" / "contracts" / "fixtures",
+    _HERE.parents[3] / "mp3" / "contracts" / "fixtures",                   # source de reference
+]
+FIXTURES = next((c for c in _CANDIDATES if (c / "valid" / "sensor_ok.json").exists()), _CANDIDATES[-1])
 pytestmark = pytest.mark.skipif(
     not (FIXTURES / "valid" / "sensor_ok.json").exists(),
-    reason="contracts/fixtures not present on this branch")
+    reason="contracts/fixtures introuvables (voir _CANDIDATES)")
 
 def sensor_ok() -> dict:
     """Fixtures wrap the message as {"kind":..., "payload":...}; MQTT sends only the payload."""

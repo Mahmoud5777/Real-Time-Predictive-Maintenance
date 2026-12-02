@@ -1,15 +1,13 @@
-# Lot 4 LAN Checklist
-- [ ] Validate bundle on central PC using Validate-Lot4-Config.ps1
-- [ ] Assign reserved/static LAN IPv4 addresses (central and Fog A/B/C)
-- [ ] Edit central/.env (real IPs)
-- [ ] Validate central compose overlay with `docker compose ... config --quiet`
-- [ ] Configure Windows Firewall (Private profile, trusted scope)
-- [ ] Start central MP2 with overlay; confirm Scheduler health
-- [ ] On each remote Fog PC: local repository copy, root .env with central IP
-- [ ] Start exactly one profile per Fog PC with Start-FogPC.ps1
-- [ ] Run Test-Lot4-LAN.ps1 connectivity check
-- [ ] Check Scheduler /nodes and verify Fog nodes appear online
-- [ ] Configure MP3 MQTT integration to central LAN IP (not Docker service DNS)
-- [ ] Render Prometheus LAN config with real addresses; back up old config first
-- [ ] Verify dashboards/metrics; ensure MQTT/Fog APIs are not Internet exposed
-- [ ] Save validated config milestone in Git (avoid committing private IP/credentials)
+# Checklist — déploiement Lot 4
+
+Suivre le [runbook officiel](../automation/README_DEPLOYMENT.md). À exécuter sur le LAN/VPN réel uniquement lorsque les quatre PC sont prêts.
+
+- [ ] Confirmer les adresses et ports de Central et Fog A/B/C dans `automation/config/deployment.json`; ne confirmer le JSON qu’après vérification.
+- [ ] Préparer localement `central`, `fog-a`, `fog-b` ou `fog-c` avec `Set-Lot4ConfigFromJson.ps1`.
+- [ ] Exécuter `Install-Lot4.ps1` sur Central puis sur chaque Fog.
+- [ ] Examiner le plan `Configure-Firewall.ps1` pour le rôle local; appliquer avec `-Apply` seulement après approbation et depuis une console administrateur.
+- [ ] Déployer `Deploy-Lot4.ps1 -Role central` sur Central, puis le rôle Fog correspondant sur chaque Fog.
+- [ ] Vérifier le monitoring Central avec `Manage-Lot4-Monitoring.ps1 -Action Status` et `-Action Test -Mode LAN`.
+- [ ] Depuis Central, exécuter `automation\Test-Lot4.ps1` pour valider la connectivité réelle et les endpoints `/health`.
+- [ ] Vérifier l’accès local aux interfaces de monitoring; ne pas exposer les bindings loopback sur le LAN.
+- [ ] Arrêter chaque machine avec `.\deployment\lot4\automation\Stop-Lot4.ps1 -Role <rôle>`; confirmer que les volumes et MP4 restent préservés.

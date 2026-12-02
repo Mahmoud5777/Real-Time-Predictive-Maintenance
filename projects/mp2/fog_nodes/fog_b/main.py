@@ -17,6 +17,7 @@ from ..common.queue_manager import QueueManager
 from ..common.processor import TaskProcessor
 from ..common.monitor import ResourceMonitor
 from mqtt.mqtt_client import MQTTClient
+from ..common.takeover import ZoneTakeover
 from mqtt.mp3_adapter import MP3ContractError, MP3MQTTAdapter
 
 
@@ -44,6 +45,8 @@ processor = TaskProcessor(
     mqtt_client=mqtt_client,
 )
 mp3_adapter = MP3MQTTAdapter(mqtt_client)
+# Reprise du flux capteurs d'une zone dont le Fog est tombe (voir common/takeover.py).
+takeover = ZoneTakeover.from_env(config.zone)
 
 # Store processed task events
 task_history = []
@@ -92,6 +95,7 @@ async def heartbeat_worker():
             logger.warning("Heartbeat not published to MP3: %s", exc)
 
         logger.info("MQTT heartbeat published: %s", topic)
+        takeover.log_transitions(logger)
 
         await asyncio.sleep(5)
 
@@ -103,9 +107,13 @@ async def lifespan(app: FastAPI):
     logger.info("Starting %s", config.fog_id)
 
     loop = asyncio.get_running_loop()
+    dropped_samples = [0]
 
     def handle_sensor(payload: dict) -> None:
-        if payload.get("zone") != config.zone:
+        if not takeover.should_process(payload.get("zone")):
+            if takeover.keep_warm:
+                # Fog de secours : garde l'historique ML de cette zone au chaud (sans rien publier).
+                loop.call_soon_threadsafe(processor.observe_sensor, payload)
             return
         machine_id = payload.get("machine_id")
         if not isinstance(machine_id, str):
@@ -132,12 +140,31 @@ async def lifespan(app: FastAPI):
                 created_at=created_at,
             )
             task.ensure_mp3_task_id()
-            if queue_manager.add_task(task):
+            try:
+                accepted = queue_manager.add_task(task)
+            except asyncio.QueueFull:
+                # File saturee : la mesure est abandonnee proprement (journal limite : 1 message sur 100).
+                dropped_samples[0] += 1
+                if dropped_samples[0] == 1 or dropped_samples[0] % 100 == 0:
+                    logger.warning(
+                        "Queue full on %s: %d sensor sample(s) dropped so far",
+                        config.fog_id, dropped_samples[0],
+                    )
+                return
+            if accepted:
                 processor.publish_queued_task(task)
 
         loop.call_soon_threadsafe(loop.create_task, enqueue_prediction())
 
-    mqtt_client.subscribe(f"fog/{config.zone}/sensor/+", handle_sensor)
+    if takeover.enabled:
+        # Ecoute toutes les zones : seules celles dont ce Fog est proprietaire sont traitees.
+        mqtt_client.subscribe("fog/+/sensor/+", handle_sensor)
+        mqtt_client.subscribe(
+            "mp2/fog/+/status",
+            lambda payload: takeover.record_heartbeat(payload.get("zone")),
+        )
+    else:
+        mqtt_client.subscribe(f"fog/{config.zone}/sensor/+", handle_sensor)
 
     # Connect to MQTT broker
     mqtt_client.connect()

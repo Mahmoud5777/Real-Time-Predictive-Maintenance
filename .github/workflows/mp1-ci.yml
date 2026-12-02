@@ -1,0 +1,39 @@
+name: MP1 CI
+
+on:
+  push:
+    paths:
+      - "projects/mp1/simulator/**"
+      - ".github/workflows/mp1-ci.yml"
+  pull_request:
+    paths:
+      - "projects/mp1/simulator/**"
+      - ".github/workflows/mp1-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: projects/mp1/simulator
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            projects/mp1/simulator/requirements.txt
+            projects/mp1/simulator/requirements-factory.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-factory.txt pytest
+
+      - name: Run tests
+        run: python -m pytest -q

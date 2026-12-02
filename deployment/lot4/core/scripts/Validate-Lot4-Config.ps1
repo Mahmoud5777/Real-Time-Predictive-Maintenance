@@ -7,8 +7,9 @@ $required = @(
   'README_LOT4_LAN.md','central\docker-compose.lan-central.yml','central\docker-compose.central-local-sim.yml',
   'central\docker-compose.scheduler-lan-sim.yml','central\.env.central.example','fog-node\docker-compose.fog-remote.yml',
   'fog-node\docker-compose.fog-local-sim.yml','fog-node\.env.fog.example','monitoring\prometheus-local.yml',
-  'monitoring\prometheus-lan.template.yml','monitoring\prometheus-lan.yml','monitoring\alert_rules.yml',
+  'monitoring\prometheus-lan.template.yml','monitoring\alert_rules.yml',
   'monitoring\blackbox.yml','monitoring\docker-compose.monitoring.yml','monitoring\docker-compose.monitoring-local.yml',
+  'scripts\Manage-Lot4-Monitoring.ps1',
   'monitoring\.env.example','monitoring\grafana\dashboards\lot4-overview.json',
   'monitoring\grafana\provisioning\dashboards\lot4-overview.json',
   'monitoring\grafana\provisioning\datasources\prometheus.yml'
@@ -16,6 +17,8 @@ $required = @(
 foreach ($relative in $required) {
   if (-not (Test-Path -LiteralPath (Join-Path $bundle $relative))) { $failures.Add("Fichier requis absent: $relative") }
 }
+$generatedGitignore = Join-Path $RepositoryRoot 'deployment\lot4\automation\config\generated\.gitignore'
+if (-not (Test-Path -LiteralPath $generatedGitignore -PathType Leaf)) { $failures.Add('Fichier requis absent: automation/config/generated/.gitignore') }
 if ($failures.Count) { $failures | ForEach-Object { Write-Error $_ }; exit 2 }
 
 $parserErrors = $null
@@ -67,14 +70,17 @@ foreach ($node in @('fog-a','fog-b','fog-c')) {
 }
 Invoke-ComposeValidation @('-f',(Join-Path $bundle 'fog-node\docker-compose.fog-local-sim.yml')) 'Fog local simulation'
 Invoke-ComposeValidation @('--env-file',$monitoringEnv,'-f',(Join-Path $bundle 'monitoring\docker-compose.monitoring.yml'),'-f',(Join-Path $bundle 'monitoring\docker-compose.monitoring-local.yml')) 'monitoring local'
-$promContainer = & docker ps --filter 'name=^lot4-prometheus$' --format '{{.Names}}'
-if ($LASTEXITCODE -eq 0 -and $promContainer -eq 'lot4-prometheus') {
-  & docker exec lot4-prometheus promtool check config /etc/prometheus/prometheus-local.yml
+$promtool = Get-Command promtool -ErrorAction SilentlyContinue
+if ($promtool) {
+  & $promtool.Source check config (Join-Path $bundle 'monitoring\prometheus-local.yml')
   if ($LASTEXITCODE -ne 0) { $failures.Add('promtool check config local a echoue.') }
-  & docker exec lot4-prometheus promtool check config /etc/prometheus/prometheus-lan.yml
-  if ($LASTEXITCODE -ne 0) { $failures.Add('promtool check config LAN a echoue.') }
-  & docker exec lot4-prometheus promtool check rules /etc/prometheus/alert_rules.yml
+  & $promtool.Source check rules (Join-Path $bundle 'monitoring\alert_rules.yml')
   if ($LASTEXITCODE -ne 0) { $failures.Add('promtool check rules a echoue.') }
-} else { Write-Warning 'Prometheus Lot 4 absent: controle promtool runtime ignore.' }
+  $generatedLan = Join-Path $RepositoryRoot 'deployment\lot4\automation\config\generated\prometheus-lan.yml'
+  if (Test-Path -LiteralPath $generatedLan -PathType Leaf) {
+    & $promtool.Source check config $generatedLan
+    if ($LASTEXITCODE -ne 0) { $failures.Add('promtool check config LAN a echoue.') }
+  } else { Write-Warning 'Configuration LAN générée absente; aucun rendu suivi par Git ne sera utilisé.' }
+} else { Write-Warning 'promtool non installé: contrôles du schéma Prometheus ignorés.' }
 if ($failures.Count) { $failures | ForEach-Object { Write-Error $_ }; exit 1 }
 Write-Host 'VALIDATION CONFIGURATION LOT 4: PASS' -ForegroundColor Green

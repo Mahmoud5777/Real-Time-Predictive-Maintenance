@@ -48,6 +48,14 @@ class Predictor:
         b = self._buffers.get(machine_id)
         return b is None or len(b) < WARMUP
 
+    def observe(self, message: dict) -> None:
+        """Record a reading in the machine history without scoring it (standby warm-up, O(1))."""
+        mid = message["machine_id"]
+        if mid not in self._buffers:
+            self._buffers[mid] = FeatureBuffer(mid)        # raises ValueError if unknown
+            self._raw[mid] = deque(maxlen=self.persistence)
+        self._buffers[mid].observe(message)
+
     def predict(self, message: dict) -> dict:
         """One sensor message in, one prediction out (contract PredictionOutput fields)."""
         mid = message["machine_id"]

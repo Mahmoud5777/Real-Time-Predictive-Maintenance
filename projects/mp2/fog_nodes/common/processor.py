@@ -7,6 +7,7 @@ from shared.metrics import metrics
 from mqtt.mp3_adapter import MP3ContractError, MP3MQTTAdapter
 
 from .queue_manager import QueueManager
+from .alert_episodes import AlertEpisodeTracker
 from .mp1_inference import MP1Predictor
 
 logger = logging.getLogger(__name__)
@@ -25,7 +26,7 @@ class TaskProcessor:
     }
 
     def __init__(self, queue_manager: QueueManager, config, mqtt_client=None,
-                 predictor=None):
+                 predictor=None, alert_tracker=None):
         self.queue_manager = queue_manager
         self.config = config
         self.mqtt_client = mqtt_client
@@ -33,6 +34,8 @@ class TaskProcessor:
         # Lazy initialization prevents ML dependencies from being required for
         # non-prediction tasks and keeps the three Fog nodes independently stateful.
         self._predictor = predictor
+        # Une seule alerte par episode de panne (voir alert_episodes.py).
+        self._alert_tracker = alert_tracker or AlertEpisodeTracker.from_env()
 
     def _get_predictor(self):
         if self._predictor is None:
@@ -99,6 +102,21 @@ class TaskProcessor:
         if risk_score >= 0.5:
             return "MEDIUM"
         return "LOW"
+
+    def observe_sensor(self, payload: dict[str, Any]) -> None:
+        """Garde au chaud l'historique ML d'une zone dont ce Fog n'est pas proprietaire.
+
+        Ne publie rien et ne cree aucune tache : si ce Fog doit reprendre la zone, son modele
+        dispose deja de l'historique et n'est pas aveugle pendant le prechauffage.
+        """
+        if not self.ML_REQUIRED_FIELDS.issubset(payload):
+            return
+        try:
+            observe = getattr(self._get_predictor(), "observe", None)
+            if observe is not None:
+                observe(payload)
+        except Exception as exc:                                  # jamais bloquant
+            logger.debug("Standby observe ignored: %s", exc)
 
     def _predict_failure(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Use MP1 ML for full sensor records; label legacy fallback explicitly."""
@@ -217,7 +235,7 @@ class TaskProcessor:
                         anomaly=anomaly, predicted_fault=predicted_fault,
                         severity=severity, model_version=model_version,
                     )
-                    if anomaly:
+                    if self._alert_tracker.should_alert(machine_id, anomaly, severity):
                         self.mp3_adapter.publish_alert(
                             machine_id=machine_id, fog_id=self.config.fog_id,
                             timestamp=timestamp,

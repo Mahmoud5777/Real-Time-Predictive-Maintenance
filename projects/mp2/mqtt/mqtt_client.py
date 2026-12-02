@@ -21,6 +21,11 @@ class MQTTClient:
             protocol=mqtt.MQTTv311,
         )
 
+        # Authentification optionnelle : sans MQTT_USERNAME, comportement inchange (broker anonyme).
+        username = os.getenv("MQTT_USERNAME")
+        if username:
+            self.client.username_pw_set(username, os.getenv("MQTT_PASSWORD"))
+
         self.broker_host = broker_host if broker_host is not None else os.getenv("MQTT_BROKER_HOST", "127.0.0.1")
         self.broker_port = int(broker_port) if broker_port is not None else int(os.getenv("MQTT_BROKER_PORT", "1883"))
 
